@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { RequestHandler } from "express";
 import { redis } from "./redis.js";
+import { serverName, serverTotals } from "./servers.js";
 
 // One thing the server did while handling a click. The side panel turns these into animations.
 export type Step = {
@@ -13,7 +14,6 @@ export type Step = {
 
 type Trace = { id: string; steps: Step[] };
 
-export const serverName = process.env.SERVER_NAME ?? "api";
 const VALID_ID = /^[\w-]{16,64}$/;
 const KEEP_SECONDS = 600;
 const current = new AsyncLocalStorage<Trace>();
@@ -36,11 +36,11 @@ export function shorten(value: unknown, keep = 24): string {
 
 // Records requests that send X-Trace-Id. The trace is saved before the reply goes out,
 // in Redis, because the browser's next request may reach a different server.
-export const traceRequests: RequestHandler = (req, res, next) => {
+export const traceRequests: RequestHandler = async (req, res, next) => {
   const id = req.get("X-Trace-Id");
   if (!id || !VALID_ID.test(id)) return next();
 
-  const trace: Trace = { id, steps: [{ type: "lb.forward", ok: true, server: serverName }] };
+  const trace: Trace = { id, steps: [{ type: "lb.forward", ok: true, server: serverName, ...(await serverTotals()) }] };
   const send = res.json.bind(res);
   res.json = (body) => {
     redis
