@@ -1,0 +1,75 @@
+x-api: &api
+  build: ./api
+  volumes:
+    - ./api/src:/app/src
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+x-api-env: &api-env
+  DATABASE_URL: postgres://app:app@db:5432/tickets
+  REDIS_URL: redis://redis:6379
+  LB_URL: http://lb:80
+
+services:
+  web:
+    build: ./web
+    environment:
+      API_URL: http://lb:80
+      VITE_POLLING: "1" # file events don't cross Windows bind mounts
+    ports:
+      - "5180:5180"
+    volumes:
+      - ./web/src:/app/src
+    depends_on:
+      - lb
+
+  lb:
+    image: nginx:1.29-alpine
+    volumes:
+      - ./lb/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      api-1: { condition: service_started, restart: true }
+      api-2: { condition: service_started, restart: true }
+      api-3: { condition: service_started, restart: true }
+
+  api-1:
+    <<: *api
+    environment: { <<: *api-env, SERVER_NAME: api-1 }
+
+  api-2:
+    <<: *api
+    environment: { <<: *api-env, SERVER_NAME: api-2 }
+
+  api-3:
+    <<: *api
+    environment: { <<: *api-env, SERVER_NAME: api-3 }
+
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app # local development only
+      POSTGRES_DB: tickets
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      # Over TCP, so it only passes once init.sql has finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d tickets"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
