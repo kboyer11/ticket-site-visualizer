@@ -7,7 +7,7 @@
   --go: #ff8a66;
   --good: #8be3b0;
   --bad: #ffb0a6;
-  display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 24px; overflow-y: auto;
   background: var(--ground); color: var(--text); color-scheme: dark;
 }
 .machines { flex: 1 1 0; min-height: 300px; width: 100%; }
@@ -25,6 +25,29 @@
 .machine > .light.busy { fill: var(--good); }
 .wires path { stroke: var(--edge); stroke-width: 2.5; fill: none; }
 .wires .live { stroke: var(--soft); }
+
+.wires path { transition: d 0.4s; }
+.wires .cut { stroke: var(--bad); stroke-dasharray: 3 9; }
+
+.server, .server > rect { transition: transform 0.4s, width 0.4s, fill 0.3s, stroke 0.3s, opacity 0.3s; }
+.server.idle { opacity: 0.55; }
+.server.off > rect { stroke: var(--bad); stroke-dasharray: 6 6; fill: var(--ground); }
+.machine > .light.dead { fill: var(--bad); }
+.stage circle { fill: none; stroke: var(--edge); stroke-width: 2; }
+.stage text { fill: var(--soft); font-size: 14px; }
+.stage.done circle { fill: var(--good); stroke: var(--good); }
+.stage.current circle { fill: var(--go); stroke: var(--go); }
+.stage.failed circle { fill: var(--bad); stroke: var(--bad); }
+.stage.current text, .stage.failed text { fill: var(--text); font-weight: 650; }
+
+.slot rect { fill: var(--ground); stroke: var(--edge); stroke-width: 1.5; }
+.slot .track { stroke: none; fill: var(--box); }
+.slot .bar { stroke: none; fill: var(--soft); transition: width 0.4s; }
+.slot.chosen > rect:first-child { stroke: var(--go); stroke-width: 3; }
+.slot.chosen .bar { fill: var(--go); }
+.slot.failed > rect:first-child { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 6 6; }
+.slot.failed { animation: shake 0.5s; }
+.pointer { fill: var(--go); transition: transform 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
 
 .packet rect { fill: var(--go); }
 .packet text { fill: #2d0f08; font-weight: 650; font-size: 15px; text-anchor: middle; }
@@ -57,13 +80,19 @@
 .result { animation: rise 0.6s 1s both; }
 .typed { animation: rise 0.5s both; }
 
-.story { min-height: 300px; }
+.story { flex: none; min-height: 238px; }
 .story h2 { font: 800 36px/1.05 var(--display); }
 .story h2.refused { color: var(--bad); }
 .story p { margin-top: 6px; max-width: 60ch; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .facts li { padding: 2px 10px; border: 1.5px solid var(--edge); border-radius: 6px; font: 14px/1.5 ui-monospace, Consolas, monospace; }
-.story pre { margin: 12px 0 0; padding: 12px 14px; max-height: 166px; overflow: auto; border-radius: 8px; background: #0a2b2b; color: #d5efe6; font: 14px/1.5 ui-monospace, Consolas, monospace; }
+.story pre { margin: 12px 0 0; padding: 12px 14px; max-height: 112px; overflow: auto; border-radius: 8px; background: #0a2b2b; color: #d5efe6; font: 14px/1.5 ui-monospace, Consolas, monospace; }
+.switches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.switches button { border-color: var(--edge); padding: 0 6px; }
+.switches button:hover:not(:disabled) { background: var(--box); }
+.switches .off { background: var(--bad); border-color: var(--bad); color: #3d0f0b; }
+.switches .off:hover:not(:disabled) { background: #ffc9c2; }
+.switches p { grid-column: 1 / -1; margin: 0; color: var(--bad); }
 .controls { display: flex; align-items: center; gap: 8px; }
 .controls button { border-color: var(--edge); }
 .controls button:hover:not(:disabled) { background: var(--box); }
