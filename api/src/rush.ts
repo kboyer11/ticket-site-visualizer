@@ -5,7 +5,7 @@ import { Router } from "express";
 import { isDuplicate, pool } from "./db.js";
 import { redis } from "./redis.js";
 import { cookieHeader, createSession, requireUser, userOf } from "./sessions.js";
-import { serverName } from "./trace.js";
+import { serverName } from "./servers.js";
 
 export const rush = Router();
 
@@ -45,6 +45,7 @@ async function sendBuyer(run: string, n: number): Promise<void> {
   await sleep(Math.random() * ARRIVE_WITHIN_MS);
   const session = await createSession({ id: -n, username: `buyer${n}` }, 60);
   const seat = 1 + Math.floor(Math.random() * SEATS);
+  await redis.hIncrBy(statsKey(run), "sent", 1);
   const start = performance.now();
   const res = await fetch(`${LB_URL}/rush/${run}/tickets`, {
     method: "POST",
@@ -103,6 +104,7 @@ rush.get("/rush/:run", async (req, res) => {
     sold: count("sold"),
     refused: count("refused"),
     failed: count("failed"),
+    inFlight: Math.max(0, count("sent") - answered - count("failed")),
     averageMs: answered ? Math.round(count("totalMs") / answered) : 0,
     elapsedMs: (Number(stats.finishedAt) || Date.now()) - count("startedAt"),
     soldSeats: seats.map(Number),
