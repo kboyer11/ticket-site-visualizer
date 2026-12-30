@@ -43,9 +43,9 @@ export function Machines({ scenes, index, landed, server, loggedIn }: Props) {
         {hasCookie && <Cookie />}
       </g>
 
-      <g className={on(at("lb"))} transform="translate(200 120)">
-        <rect width="200" height="44" rx="22" />
-        <text x="100" y="28" className="name middle">Load balancer</text>
+      <g className={on(at("lb"))} transform="translate(185 120)">
+        <rect width="230" height="44" rx="22" />
+        <text x="115" y="28" className="name middle">Nginx load balancer</text>
       </g>
 
       {SERVERS.map((s) => {
@@ -53,7 +53,7 @@ export function Machines({ scenes, index, landed, server, loggedIn }: Props) {
         return (
           <g key={s.name} className={on(active && at("server"))} transform={`translate(${s.x} 210)`} opacity={chosen && !active ? 0.45 : 1}>
             <rect width="170" height="106" rx="10" />
-            <text x="16" y="28" className="name">Server {s.name.slice(-1)}</text>
+            <text x="16" y="28" className="name">{s.name}</text>
             <circle cx="150" cy="23" r="4" className={active ? "light busy" : "light"} />
             {active && at("server") ? <Work scene={at("server")!} /> : <path className="line" d="M16 50H154M16 66H154M16 82H110" />}
           </g>
@@ -62,16 +62,16 @@ export function Machines({ scenes, index, landed, server, loggedIn }: Props) {
 
       <g className={on(at("redis"))} transform="translate(20 366)">
         <rect width="270" height="184" rx="10" />
-        <text x="18" y="32" className="name">Memory</text>
-        <text x="252" y="32" className="kind">Redis</text>
+        <text x="18" y="32" className="name">Redis 8</text>
+        <text x="252" y="32" className="kind">in memory</text>
         <Drawers past={past} now={at("redis")} />
       </g>
 
       <g className={on(at("db"))} transform="translate(310 366)">
         <path className="body" d="M0 18C0 8 60 0 135 0S270 8 270 18V166C270 176 210 184 135 184S0 176 0 166Z" />
         <path className="line" d="M0 18C0 28 60 36 135 36S270 28 270 18" />
-        <text x="18" y="62" className="name">Database</text>
-        <text x="252" y="62" className="kind">Postgres</text>
+        <text x="18" y="62" className="name">PostgreSQL 17</text>
+        <text x="252" y="62" className="kind">on disk</text>
         <Table past={past} now={at("db")} />
       </g>
     </>
@@ -135,8 +135,8 @@ function Drawers({ past, now }: { past: Scene[]; now?: Scene }) {
       rows.set("cache", { label: nameOf(step?.key), filled: ok });
     } else if (kind === "limit.checked") {
       rows.set("limit", { label: `wrong tries: ${step?.fails}`, filled: true });
-    } else if (kind === "session.created" || kind === "session.deleted") {
-      rows.set("session", { label: step?.username ? `session: ${step.username}` : "session", filled: kind === "session.created" });
+    } else if (kind.startsWith("session.") && kind !== "session.none") {
+      rows.set("session", { label: step?.username ? `session: ${step.username}` : "session", filled: ok && kind !== "session.deleted" });
     }
   }
   const active = now && (now.kind.startsWith("cache") ? "cache" : now.kind.startsWith("limit") ? "limit" : "session");
@@ -156,19 +156,23 @@ const nameOf = (key = "") => (key === "events:" ? "all events" : key.replace("ev
 
 function Table({ past, now }: { past: Scene[]; now?: Scene }) {
   const latest = past.filter((scene) => scene.place === "db").at(-1);
-  const users = latest?.kind.startsWith("user");
-  const found = latest?.kind === "events.read" ? (latest.step?.count ?? 0) : latest?.step?.count ? 1 : 0;
-  const saving = latest?.kind === "user.saved";
+  const step = latest?.step;
+  const oneRow = latest !== undefined && !["events.read", "tickets.read", "event.read"].includes(latest.kind);
+  const found = step?.count ?? 0;
+  const saving = latest?.kind.endsWith(".saved");
+  const label = !latest?.ok
+    ? step?.seat ? `${step.seat} already sold` : "already exists"
+    : step?.seat ? `${step.seat}  ${step.username}` : `${step?.username}  ${step?.hash}`;
   return (
     <g className={`table${now ? " working" : ""}`}>
       <g transform="translate(16 76)">
         {[0, 1, 2, 3].map((i) => {
-          const mine = users && i === 3;
-          const lit = users ? mine && (saving || found > 0) : i < found;
+          const mine = oneRow && i === 3;
+          const lit = oneRow ? mine && (saving || found > 0) : i < found;
           return (
-            <g key={i} transform={`translate(0 ${i * 22})`} className={`row${lit ? " filled" : ""}${mine && saving ? (latest.ok ? " added" : " denied") : ""}`}>
+            <g key={i} transform={`translate(0 ${i * 22})`} className={`row${lit ? " filled" : ""}${mine && saving ? (latest?.ok ? " added" : " denied") : ""}`}>
               <rect width="238" height="18" rx="4" />
-              {mine && lit && saving && <text x="10" y="14" className="mono small">{latest.ok ? `${latest.step?.username}  ${latest.step?.hash}` : "already exists"}</text>}
+              {mine && lit && saving && <text x="10" y="14" className="mono small">{label}</text>}
             </g>
           );
         })}

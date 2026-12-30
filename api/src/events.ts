@@ -77,7 +77,8 @@ events.post("/events/:id/tickets", requireUser, async (req, res) => {
       "ticket.saved",
       "INSERT INTO tickets (event_id, seat, user_id)\nVALUES ($1, $2, $3)\nRETURNING id",
       [eventId, seat, user.id],
-      ([row]) => ({ id: row.id, seat, username: user.username }),
+      ([row]) => ({ id: row.id }),
+      { seat, username: user.username },
     );
     res.status(201).json({ id: ticket.id, seat });
   } catch (err) {

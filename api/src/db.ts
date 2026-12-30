@@ -13,6 +13,7 @@ export async function query<Row extends pg.QueryResultRow>(
   sql: string,
   params: unknown[],
   about: (rows: Row[]) => Record<string, unknown> = () => ({}),
+  always: Record<string, unknown> = {}, // recorded even when the query fails
 ): Promise<Row[]> {
   const start = performance.now();
   const values = params.map((value, i) => `$${i + 1} = ${shorten(value)}`).join("\n");
@@ -20,10 +21,10 @@ export async function query<Row extends pg.QueryResultRow>(
   const ms = () => Number((performance.now() - start).toFixed(2));
   try {
     const { rows } = await pool.query<Row>(sql, params);
-    record({ type, ok: true, ms: ms(), code, count: rows.length, ...about(rows) });
+    record({ type, ok: true, ms: ms(), code, count: rows.length, ...always, ...about(rows) });
     return rows;
   } catch (err) {
-    record({ type, ok: false, ms: ms(), code, duplicate: isDuplicate(err) });
+    record({ type, ok: false, ms: ms(), code, duplicate: isDuplicate(err), ...always });
     throw err;
   }
 }
