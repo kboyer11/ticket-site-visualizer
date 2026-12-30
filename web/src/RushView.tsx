@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from "react";
+import { SERVER, serverBoxes, slotCenter, LB, STORE_Y } from "./layout";
+import { LoadBalancer } from "./LoadBalancer";
+import { ServerSwitches } from "./ServerSwitches";
 import { type Rush, type RushStats, rushStats } from "./api";
 
 const POLL_MS = 250;
 const MAX_FAILS = 8;
-const SERVERS = [
-  { name: "api-1", x: 105 },
-  { name: "api-2", x: 300 },
-  { name: "api-3", x: 495 },
-];
-const EMPTY: RushStats = { done: false, servers: {}, sold: 0, refused: 0, failed: 0, averageMs: 0, elapsedMs: 0, soldSeats: [] };
+const BOXES = serverBoxes();
+const EMPTY: RushStats = { done: false, servers: {}, sold: 0, refused: 0, failed: 0, inFlight: 0, averageMs: 0, elapsedMs: 0, soldSeats: [] };
+
+type Props = {
+  rush: Rush;
+  stopped: string | null;
+  onStopped: (stopped: string | null) => void;
+};
 
 // Follows a simulated crowd. Every dot is a request the servers really answered.
-export function RushView({ rush, onAgain }: { rush: Rush; onAgain: () => void }) {
+export function RushView({ rush, stopped, onStopped }: Props) {
   const [stats, setStats] = useState(EMPTY);
+  const [rates, setRates] = useState<Record<string, number>>({});
   const [lost, setLost] = useState(false);
   const dots = useRef<SVGGElement>(null);
 
@@ -22,6 +28,7 @@ export function RushView({ rush, onAgain }: { rush: Rush; onAgain: () => void })
     let before = EMPTY;
     let fails = 0;
     setStats(EMPTY);
+    setRates({});
     setLost(false);
     async function poll() {
       try {
@@ -29,6 +36,9 @@ export function RushView({ rush, onAgain }: { rush: Rush; onAgain: () => void })
         if (stopped) return;
         fails = 0;
         if (dots.current) sendDots(dots.current, before, now);
+        const seconds = (now.elapsedMs - before.elapsedMs) / 1000;
+        const perSecond = (name: string) => ((now.servers[name] ?? 0) - (before.servers[name] ?? 0)) / seconds;
+        setRates(now.done || seconds <= 0 ? {} : Object.fromEntries(BOXES.map(({ name }) => [name, Math.round(perSecond(name))])));
         before = now;
         setStats(now);
         if (now.done) return;
@@ -54,28 +64,38 @@ export function RushView({ rush, onAgain }: { rush: Rush; onAgain: () => void })
 
   return (
     <div className="rush">
-      <svg viewBox="0 0 600 560" className="machines" role="img" aria-label={title}>
+      <svg viewBox="0 0 600 628" className="machines" role="img" aria-label={title}>
         <g className="wires">
-          <path d="M300 74V120" />
-          {SERVERS.map((s) => <path key={s.name} className="live" d={`M300 164L${s.x} 210M${s.x} 316L300 366`} />)}
+          <path d={`M300 62V${LB.y}`} />
+          {BOXES.map((box, i) => (
+            <path key={box.name} className={box.name === stopped ? "cut" : "live"} d={`M${slotCenter(i)} ${LB.y + LB.height}L${box.center} ${SERVER.y}M${box.center} ${SERVER.y + SERVER.height}L300 ${STORE_Y}`} />
+          ))}
         </g>
         {Array.from({ length: 24 }, (_, i) => (
-          <g key={i} className="person" transform={`translate(${36 + (i % 12) * 48} ${18 + Math.floor(i / 12) * 34})`}>
+          <g key={i} className="person" transform={`translate(${36 + (i % 12) * 48} ${8 + Math.floor(i / 12) * 32})`}>
             <circle r="6" /><path d="M-10 19C-10 5 10 5 10 19Z" />
           </g>
         ))}
-        <g className="machine" transform="translate(185 120)">
-          <rect width="230" height="44" rx="22" />
-          <text x="115" y="28" className="name middle">Nginx load balancer</text>
-        </g>
-        {SERVERS.map((s) => (
-          <g key={s.name} className="machine" transform={`translate(${s.x - 85} 210)`}>
-            <rect width="170" height="106" rx="10" />
-            <text x="16" y="28" className="name">{s.name}</text>
-            <text x="85" y="82" className="count">{stats.servers[s.name] ?? 0}</text>
-          </g>
-        ))}
-        <g className="machine" transform="translate(100 366)">
+        <LoadBalancer active={!stats.done} note={`${stats.inFlight} in progress`} counts={stats.servers} stopped={stopped} />
+        {BOXES.map(({ name, x, width }) => {
+          const off = name === stopped;
+          return (
+            <g key={name} className={`machine server${off ? " off" : ""}`} style={{ transform: `translate(${x}px, ${SERVER.y}px)` }}>
+              <rect width={width} height={SERVER.height} rx="10" />
+              <text x="14" y="28" className="name">{name}</text>
+              <circle cx={width - 20} cy="23" r="5" className={off ? "light dead" : "light busy"} />
+              {off ? (
+                <text x={width / 2} y="86" className="middle">Stopped</text>
+              ) : (
+                <>
+                  <text x={width / 2} y="96" className="count">{stats.done ? (stats.servers[name] ?? 0) : (rates[name] ?? 0)}</text>
+                  <text x={width / 2} y="122" className="middle">{stats.done ? "requests" : "requests a second"}</text>
+                </>
+              )}
+            </g>
+          );
+        })}
+        <g className="machine" transform={`translate(100 ${STORE_Y})`}>
           <path className="body" d="M0 18C0 8 90 0 200 0S400 8 400 18V166C400 176 310 184 200 184S0 176 0 166Z" />
           <path className="line" d="M0 18C0 28 90 36 200 36S400 28 400 18" />
           <text x="20" y="62" className="name">PostgreSQL 17</text>
@@ -91,7 +111,7 @@ export function RushView({ rush, onAgain }: { rush: Rush; onAgain: () => void })
         <p>
           {stats.done
             ? "Everyone who came too late was refused by one database rule: a seat can only be sold once."
-            : "Nginx deals them out in turn. Each server checks the buyer's session, then tries to save the ticket."}
+            : "Nginx deals them out in turn, and stopping a server doesn't stop the sale. Each server checks the buyer's session, then tries to save the ticket."}
         </p>
         <pre>PRIMARY KEY (run, seat)</pre>
       </div>
@@ -101,9 +121,7 @@ export function RushView({ rush, onAgain }: { rush: Rush; onAgain: () => void })
         <div><dt>errors</dt><dd>{stats.failed}</dd></div>
         <div><dt>ms average</dt><dd>{stats.averageMs}</dd></div>
       </dl>
-      <div className="controls">
-        <button type="button" onClick={onAgain} disabled={!stats.done && !lost}>Run it again</button>
-      </div>
+      <ServerSwitches stopped={stopped} onChange={onStopped} />
     </div>
   );
 }
@@ -112,7 +130,7 @@ export function RushView({ rush, onAgain }: { rush: Rush; onAgain: () => void })
 function sendDots(group: SVGGElement, before: RushStats, now: RushStats): void {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   let sold = now.sold - before.sold;
-  for (const { name, x } of SERVERS) {
+  for (const [index, { name, center }] of BOXES.entries()) {
     const answered = (now.servers[name] ?? 0) - (before.servers[name] ?? 0);
     for (let i = 0; i < answered; i++) {
       const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -121,8 +139,8 @@ function sendDots(group: SVGGElement, before: RushStats, now: RushStats): void {
       dot.setAttribute("class", won ? "dot sold" : "dot");
       group.append(dot);
       const start = 36 + Math.floor(Math.random() * 12) * 48;
-      const path = [[start, 60], [300, 142], [x, 262], [300, 376]].map(([px, py]) => ({ transform: `translate(${px}px, ${py}px)`, opacity: 1 }));
-      const end = won ? { transform: "translate(300px, 430px)", opacity: 0 } : { transform: `translate(${x}px, 262px)`, opacity: 0 };
+      const path = [[start, 48], [300, LB.y + 14], [slotCenter(index), LB.y + 76], [center, SERVER.y + 75], [300, STORE_Y + 10]].map(([px, py]) => ({ transform: `translate(${px}px, ${py}px)`, opacity: 1 }));
+      const end = won ? { transform: `translate(300px, ${STORE_Y + 60}px)`, opacity: 0 } : { transform: `translate(${center}px, ${SERVER.y + 75}px)`, opacity: 0 };
       dot.animate([...path, end], { duration: 1500, delay: Math.random() * POLL_MS, fill: "both" }).onfinish = () => dot.remove();
     }
   }

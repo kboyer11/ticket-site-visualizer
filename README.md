@@ -19,6 +19,7 @@ Open http://localhost:5180
 - **Buy a seat:** the server reads who you are from your cookie.
 - **Open someone else's ticket:** refused.
 - **Simulate a rush:** 1,000 buyers, 40 seats, none sold twice.
+- **Stop a server:** the load balancer sends its work to the other two.
 
 Step through any click with the ← → keys.
 

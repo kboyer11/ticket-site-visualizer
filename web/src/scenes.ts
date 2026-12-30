@@ -12,6 +12,32 @@ export type Scene = {
   packet: string;
   code?: string;
   step?: Step;
+  failed?: string; // a server that didn't answer
+};
+
+// The server's part in each step, in a few words.
+export const STAGES: Record<string, string> = {
+  "input.checked": "Check input",
+  "session.none": "Read cookie",
+  "session.read": "Read session",
+  "session.created": "Save session",
+  "session.deleted": "Delete session",
+  "cookie.set": "Set cookie",
+  "cookie.cleared": "Clear cookie",
+  "cache.read": "Check cache",
+  "cache.saved": "Fill cache",
+  "events.read": "Query events",
+  "event.read": "Query seats",
+  "password.hashed": "Hash password",
+  "password.compared": "Compare hash",
+  "limit.checked": "Check tries",
+  "user.found": "Find user",
+  "user.saved": "Save user",
+  "ticket.saved": "Save ticket",
+  "ticket.read": "Find ticket",
+  "tickets.read": "Find tickets",
+  "owner.checked": "Check owner",
+  reply: "Reply",
 };
 
 // What each machine really is, matching docker-compose.yml.
@@ -27,7 +53,7 @@ export function factsFor(scene: Scene, server: string): string[] {
   return [...machine[scene.place], ...(ms === undefined ? [] : [`${ms} ms`])];
 }
 
-type Words = Omit<Scene, "kind" | "ok" | "code" | "step">;
+type Words = Omit<Scene, "kind" | "ok" | "code" | "step" | "failed">;
 
 export function scenesFor(run: Run): Scene[] {
   const reply: Scene = {
@@ -48,7 +74,33 @@ export function scenesFor(run: Run): Scene[] {
     packet: run.request.split(" ")[0],
     code: run.request,
   };
-  return [sent, ...run.steps.map(describe), reply];
+  return [sent, ...run.steps.map((step) => (step.type === "lb.forward" ? forwarded(step, run) : describe(step))), reply];
+}
+
+// The addresses Nginx tried, turned back into server names. The last one answered.
+function forwarded(step: Step, run: Run): Scene {
+  const names = Object.keys(step.addresses ?? {}).sort();
+  const nameAt = (address: string) => names.find((name) => step.addresses![name] === address);
+  const failed = run.tried.slice(0, -1).map(nameAt).find(Boolean);
+  const lines = names.map((name) => {
+    const note = name === failed ? "  no answer" : name === step.server ? "  ← this one" : name === step.stopped ? "  skipped" : "";
+    return `${name}  ${step.addresses![name]}${note}`;
+  });
+  return {
+    place: "lb",
+    kind: step.type,
+    ok: true,
+    packet: "request",
+    title: failed ? `${failed} doesn't answer, so ${step.server} gets it` : `The load balancer picks ${step.server}`,
+    text: failed
+      ? `Nginx skips ${failed} for the next 5 seconds. You never notice.`
+      : step.stopped
+        ? `${step.stopped} stopped answering, so the other two share its work.`
+        : "The servers take turns, so no single one gets swamped.",
+    code: `upstream servers\n${lines.join("\n")}`,
+    step,
+    failed,
+  };
 }
 
 function describe(step: Step): Scene {
@@ -58,13 +110,6 @@ function describe(step: Step): Scene {
 function words(step: Step): Words {
   const { ok } = step;
   switch (step.type) {
-    case "lb.forward":
-      return {
-        place: "lb",
-        packet: "request",
-        title: `The load balancer picks ${step.server}`,
-        text: "Three identical servers take turns, so no single one gets swamped.",
-      };
     case "cache.read":
       return {
         place: "redis",
