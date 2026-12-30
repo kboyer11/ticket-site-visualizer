@@ -3,11 +3,15 @@ import { accounts } from "./accounts.js";
 import { events } from "./events.js";
 import { redis } from "./redis.js";
 import { rush } from "./rush.js";
-import { readTrace, serverName, traceRequests } from "./trace.js";
+import { countRequests, followSwitch, servers } from "./servers.js";
+import { readTrace, traceRequests } from "./trace.js";
 
 const app = express();
 app.set("trust proxy", "uniquelocal"); // the load balancer passes on the visitor's address
 app.use(express.json({ limit: "10kb" }));
+
+app.use(countRequests);
+app.use(servers);
 
 app.get("/traces/:id", async (req, res) => {
   const steps = await readTrace(req.params.id);
@@ -35,4 +39,4 @@ const onError: ErrorRequestHandler = (err, _req, res, _next) => {
 app.use(onError);
 
 await redis.connect();
-app.listen(3000, () => console.log(`${serverName} listening`));
+await followSwitch(app);
