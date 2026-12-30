@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { accounts } from "./accounts.js";
 import { events } from "./events.js";
 import { redis } from "./redis.js";
+import { rush } from "./rush.js";
 import { readTrace, serverName, traceRequests } from "./trace.js";
 
 const app = express();
@@ -20,6 +21,7 @@ app.get("/traces/:id", async (req, res) => {
 app.use(traceRequests);
 app.use(accounts);
 app.use(events);
+app.use(rush);
 
 const onError: ErrorRequestHandler = (err, _req, res, _next) => {
   // express.json() rejects a malformed or oversized body with a 4xx status.
