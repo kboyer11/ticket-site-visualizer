@@ -1,0 +1,91 @@
+.panel {
+  --ground: #0f3b3a;
+  --box: #164b49;
+  --edge: #3f7f79;
+  --text: #f2fbf6;
+  --soft: #a9d0c7;
+  --go: #ff8a66;
+  --good: #8be3b0;
+  --bad: #ffb0a6;
+  display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; overflow-y: auto;
+  background: var(--ground); color: var(--text); color-scheme: dark;
+}
+.machines { flex: 1 1 0; min-height: 300px; width: 100%; }
+.machines text { fill: var(--text); font-size: 16px; }
+.machines .name { font-weight: 650; font-size: 17px; }
+.machines .kind { fill: var(--soft); text-anchor: end; }
+.machines .middle { text-anchor: middle; }
+.machines .mono { font-family: ui-monospace, Consolas, monospace; font-size: 15px; white-space: pre; }
+.machines .small { font-size: 13px; }
+
+.machine > rect, .machine > .body { fill: var(--box); stroke: var(--edge); stroke-width: 2; transition: fill 0.3s, stroke 0.3s; }
+.machine > circle { fill: var(--edge); }
+.machine .line { fill: none; stroke: var(--edge); stroke-width: 2; }
+.machine.on > rect, .machine.on > .body { fill: #1f625d; stroke: var(--go); stroke-width: 3; }
+.machine > .light.busy { fill: var(--good); }
+.wires path { stroke: var(--edge); stroke-width: 2.5; fill: none; }
+.wires .live { stroke: var(--soft); }
+
+.packet rect { fill: var(--go); }
+.packet text { fill: #2d0f08; font-weight: 650; font-size: 15px; text-anchor: middle; }
+.packet.refused rect { fill: var(--bad); }
+.packet { transition: opacity 0.4s; }
+.packet.landed { opacity: 0; }
+
+.row rect { fill: #0f3b3a; stroke: var(--edge); stroke-width: 1.5; }
+.row:not(.filled) rect { stroke-dasharray: 5 5; }
+.row.filled rect { fill: #2c7a70; stroke-dasharray: none; }
+.row.hit rect { stroke: var(--go); stroke-width: 3; }
+.row.hit { animation: open 0.5s; }
+.table .row:not(.filled) rect { stroke-dasharray: none; }
+.row.added { animation: added 0.7s; }
+.row.denied { animation: shake 0.5s; }
+.row.denied rect { fill: #8c3b38; }
+.scan { fill: var(--go); animation: scan 1.4s ease-in-out both; }
+
+.cookie circle { fill: #e3ab62; }
+.cookie .chip { fill: #6b3a1c; }
+.machine .cookie { animation: pop 0.5s; }
+.crumble { animation: fade 1.2s 0.3s both; }
+.verdict circle { fill: none; stroke-width: 3; }
+.verdict path { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.good .verdict * { stroke: var(--good); }
+.bad .verdict * { stroke: var(--bad); }
+.verdict > * { animation: pop 0.5s 0.3s both; }
+.mill { stroke: var(--go); stroke-width: 3; stroke-linecap: round; animation: spin 0.9s 2; }
+.secret { animation: fade 0.8s 0.5s both; }
+.result { animation: rise 0.6s 1s both; }
+.typed { animation: rise 0.5s both; }
+
+.story { min-height: 262px; }
+.story h2 { font: 800 36px/1.05 var(--display); }
+.story h2.refused { color: var(--bad); }
+.story p { margin-top: 6px; max-width: 60ch; }
+.story pre { margin: 12px 0 0; padding: 12px 14px; max-height: 166px; overflow: auto; border-radius: 8px; background: #0a2b2b; color: #d5efe6; font: 14px/1.5 ui-monospace, Consolas, monospace; }
+.controls { display: flex; align-items: center; gap: 8px; }
+.controls button { border-color: var(--edge); }
+.controls button:hover:not(:disabled) { background: var(--box); }
+.controls .play { min-width: 92px; }
+.controls ol { flex: 1; display: flex; gap: 5px; margin-left: 10px; }
+.controls li { flex: 1; height: 5px; border-radius: 3px; background: var(--edge); }
+.controls li.done { background: var(--go); }
+
+@keyframes scan { from { transform: translateY(-4px); opacity: 1; } 90% { opacity: 1; } to { transform: translateY(82px); opacity: 0; } }
+@keyframes added { from { transform: translate(0, 100px); opacity: 0; } }
+@keyframes shake { 25% { translate: -8px 0; } 50% { translate: 8px 0; } 75% { translate: -5px 0; } }
+@keyframes open { 40% { translate: 10px 0; } }
+@keyframes pop { from { scale: 0; } 70% { scale: 1.15; } }
+@keyframes spin { to { rotate: 180deg; } }
+@keyframes fade { to { opacity: 0; } }
+@keyframes rise { from { opacity: 0; translate: 0 -10px; } }
+
+@media (max-width: 860px) {
+  .panel { padding: 12px 16px; gap: 8px; }
+  .machines { min-height: 190px; }
+  .story { min-height: 0; }
+  .story h2 { font-size: 26px; }
+  .story pre { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel *, .panel { animation-duration: 1ms !important; animation-delay: 0s !important; transition: none !important; }
+}
