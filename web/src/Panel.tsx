@@ -1,24 +1,36 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Run } from "./api";
+import { LB, SERVER, SERVERS, serverBoxes, STORE_Y } from "./layout";
 import { Machines } from "./Machines";
 import { factsFor, type Place, scenesFor } from "./scenes";
+import { ServerSwitches } from "./ServerSwitches";
 import { useReplay } from "./useReplay";
 
 type Point = [x: number, y: number];
-const SERVER_X: Record<string, number> = { "api-1": 105, "api-2": 300, "api-3": 495 };
 const TRAVEL_MS = 420; // per line crossed
 
-export function Panel({ run, loggedIn }: { run: Run | null; loggedIn: boolean }) {
+type PanelProps = {
+  run: Run | null;
+  loggedIn: boolean;
+  stopped: string | null;
+  onStopped: (stopped: string | null) => void;
+};
+
+export function Panel({ run, loggedIn, stopped, onStopped }: PanelProps) {
   const scenes = useMemo(() => (run ? scenesFor(run) : []), [run]);
   const replay = useReplay(run?.id, scenes.length);
   const { index, landed, playing, last } = replay;
   const scene = scenes[index];
   const server = run?.steps.find((step) => step.server)?.server ?? "api-1";
 
+  // Remember who took the last click, so the load balancer's pointer moves on from there.
+  const [turn, setTurn] = useState({ id: run?.id, server, before: server });
+  if (turn.id !== run?.id) setTurn({ id: run?.id, server, before: turn.server });
+
   return (
     <aside className="panel" aria-label="What your click does">
-      <svg viewBox="0 0 600 560" className="machines" role="img" aria-label={scene?.title ?? "The machines behind the site"}>
-        <Machines scenes={scenes} index={index} landed={landed} server={server} loggedIn={loggedIn} />
+      <svg viewBox="0 0 600 628" className="machines" role="img" aria-label={scene?.title ?? "The machines behind the site"}>
+        <Machines scenes={scenes} index={index} landed={landed} server={server} before={turn.before} stopped={stopped} loggedIn={loggedIn} />
         {scene && index > 0 && (
           <Packet
             key={`${run?.id}-${index}`}
@@ -55,19 +67,20 @@ export function Panel({ run, loggedIn }: { run: Run | null; loggedIn: boolean })
           </div>
         </>
       )}
+      <ServerSwitches stopped={stopped} onChange={onStopped} />
     </aside>
   );
 }
 
 // The stops between two machines. Everything goes through the server that took the request.
 function route(from: Place, to: Place, server: string): Point[] {
-  const x = SERVER_X[server] ?? 300;
+  const x = serverBoxes(server)[SERVERS.indexOf(server)].center;
   const at: Record<Place, Point> = {
-    browser: [300, 100],
-    lb: [300, 176],
-    server: [x, 262],
-    redis: [160, 398],
-    db: [440, 398],
+    browser: [300, 42],
+    lb: [300, LB.y + 76],
+    server: [x, SERVER.y + 75],
+    redis: [155, STORE_Y + 32],
+    db: [445, STORE_Y + 32],
   };
   const up: Record<Place, Place | null> = { browser: null, lb: "browser", server: "lb", redis: "server", db: "server" };
   const toTop = (place: Place) => {
