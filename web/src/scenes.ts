@@ -14,6 +14,19 @@ export type Scene = {
   step?: Step;
 };
 
+// What each machine really is, matching docker-compose.yml.
+export function factsFor(scene: Scene, server: string): string[] {
+  const machine: Record<Place, string[]> = {
+    browser: ["HTTP"],
+    lb: ["Nginx 1.29", "lb:80", "Round robin", `Forwards to ${server}:3000`],
+    server: ["Node.js 22 + Express 5", `${server}:3000`],
+    redis: ["Redis 8", "redis:6379"],
+    db: ["PostgreSQL 17", "db:5432"],
+  };
+  const ms = scene.step?.ms;
+  return [...machine[scene.place], ...(ms === undefined ? [] : [`${ms} ms`])];
+}
+
 type Words = Omit<Scene, "kind" | "ok" | "code" | "step">;
 
 export function scenesFor(run: Run): Scene[] {
@@ -49,7 +62,7 @@ function words(step: Step): Words {
       return {
         place: "lb",
         packet: "request",
-        title: `The load balancer picks ${step.server?.replace("api-", "server ")}`,
+        title: `The load balancer picks ${step.server}`,
         text: "Three identical servers take turns, so no single one gets swamped.",
       };
     case "cache.read":
@@ -145,6 +158,54 @@ function words(step: Step): Words {
         packet: "cookie",
         title: "The ID goes into a cookie",
         text: "HttpOnly means code on the page can't read it, so it is hard to steal.",
+      };
+    case "session.none":
+      return {
+        place: "server",
+        packet: "no cookie",
+        title: "The server doesn't know you",
+        text: "The request came without a session cookie, so it goes no further.",
+      };
+    case "session.read":
+      return {
+        place: "redis",
+        packet: "cookie",
+        title: ok ? `The cookie says you are ${step.username}` : "That session no longer exists",
+        text: ok
+          ? "Your browser sent it along by itself. The server looks up who it belongs to."
+          : "It expired or was logged out, so the cookie is worthless.",
+      };
+    case "ticket.saved":
+      return {
+        place: "db",
+        packet: "ticket",
+        title: ok ? `Seat ${step.seat} is yours` : "Someone got there first",
+        text: ok
+          ? "The ticket is saved under the user from your session, not a name your browser sent."
+          : "The database allows one ticket per seat, even if two people click at the same instant.",
+      };
+    case "tickets.read":
+      return {
+        place: "db",
+        packet: "query",
+        title: `The database finds ${step.count} of your tickets`,
+        text: "It only looks for tickets under your user ID.",
+      };
+    case "ticket.read":
+      return {
+        place: "db",
+        packet: "query",
+        title: step.count ? "The database finds the ticket" : "There is no such ticket",
+        text: step.count ? "Finding it doesn't mean you may see it." : "The server answers the same way as for a ticket that isn't yours.",
+      };
+    case "owner.checked":
+      return {
+        place: "server",
+        packet: "ticket",
+        title: ok ? "The ticket belongs to you" : "This ticket isn't yours",
+        text: ok
+          ? "The owner on the ticket matches the user from your session."
+          : "Being logged in is not enough. You get “not found”, which doesn't even reveal that it exists.",
       };
     case "session.deleted":
       return {

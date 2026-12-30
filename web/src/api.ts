@@ -2,6 +2,19 @@ export type User = { id: number; username: string };
 export type EventSummary = { id: number; title: string; venue: string; startsAt: string; price: number };
 export type EventDetails = EventSummary & { seats: { label: string; taken: boolean }[] };
 
+export type Ticket = { id: number; seat: string; title: string; venue: string; startsAt: string };
+export type Rush = { run: string; buyers: number; seats: number };
+export type RushStats = {
+  done: boolean;
+  servers: Record<string, number>;
+  sold: number;
+  refused: number;
+  failed: number;
+  averageMs: number;
+  elapsedMs: number;
+  soldSeats: number[];
+};
+
 // One thing a server did while handling a click, as recorded by the API.
 export type Step = {
   type: string;
@@ -18,6 +31,8 @@ export type Step = {
   fails?: number;
   max?: number;
   duplicate?: boolean;
+  seat?: string;
+  id?: number;
 };
 
 // Everything the side panel needs to replay one click.
@@ -41,6 +56,12 @@ export async function call<T>(method: "GET" | "POST", path: string, body?: unkno
   return res.ok
     ? { data: json as T, run }
     : { error: json?.error ?? "The site is not responding. Try again.", run };
+}
+
+export async function rushStats(run: string): Promise<RushStats> {
+  const res = await fetch(`/api/rush/${run}`);
+  if (!res.ok) throw new Error(`Rush numbers failed with ${res.status}`);
+  return res.json();
 }
 
 export async function currentUser(): Promise<User | null> {
