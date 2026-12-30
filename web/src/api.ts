@@ -10,6 +10,7 @@ export type RushStats = {
   sold: number;
   refused: number;
   failed: number;
+  inFlight: number;
   averageMs: number;
   elapsedMs: number;
   soldSeats: number[];
@@ -22,6 +23,9 @@ export type Step = {
   ms?: number;
   code?: string;
   server?: string;
+  handled?: Record<string, number>;
+  addresses?: Record<string, string>;
+  stopped?: string | null;
   username?: string;
   key?: string;
   hash?: string;
@@ -36,7 +40,7 @@ export type Step = {
 };
 
 // Everything the side panel needs to replay one click.
-export type Run = { id: string; request: string; status: number; ms: number; steps: Step[] };
+export type Run = { id: string; request: string; status: number; ms: number; tried: string[]; steps: Step[] };
 
 export type Reply<T> = { data?: T; error?: string; run: Run };
 
@@ -52,7 +56,9 @@ export async function call<T>(method: "GET" | "POST", path: string, body?: unkno
   const ms = Math.round(performance.now() - start);
   const trace = await fetch(`/api/traces/${id}`);
   const steps: Step[] = trace.ok ? await trace.json() : [];
-  const run = { id, request: `${method} ${path}`, status: res.status, ms, steps };
+  // The load balancer lists the address of every server it tried.
+  const tried = (res.headers.get("X-Tried") ?? "").split(", ").filter(Boolean);
+  const run = { id, request: `${method} ${path}`, status: res.status, ms, tried, steps };
   return res.ok
     ? { data: json as T, run }
     : { error: json?.error ?? "The site is not responding. Try again.", run };
@@ -62,6 +68,17 @@ export async function rushStats(run: string): Promise<RushStats> {
   const res = await fetch(`/api/rush/${run}`);
   if (!res.ok) throw new Error(`Rush numbers failed with ${res.status}`);
   return res.json();
+}
+
+export async function stoppedServer(): Promise<string | null> {
+  const res = await fetch("/api/servers");
+  return res.ok ? (await res.json()).stopped : null;
+}
+
+export async function switchServer(name: string, on: boolean): Promise<string | null> {
+  const res = await fetch(`/api/servers/${name}/${on ? "start" : "stop"}`, { method: "POST" });
+  if (!res.ok) throw new Error(`Switching ${name} failed with ${res.status}`);
+  return (await res.json()).stopped;
 }
 
 export async function currentUser(): Promise<User | null> {
