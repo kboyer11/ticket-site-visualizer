@@ -1,120 +1,118 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountDialog } from "./AccountDialog";
-import { call, currentUser, type EventDetails, type EventSummary, type Reply, type Run, type User } from "./api";
+import { call, currentUser, type Rush, type Run, type User } from "./api";
+import { EventPage } from "./EventPage";
+import { Home } from "./Home";
 import { Panel } from "./Panel";
-import { Poster } from "./Poster";
-
-const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+import { RushView } from "./RushView";
+import type { Send } from "./send";
+import { TicketPage, TicketsPage } from "./TicketPages";
+import { useRoute } from "./useRoute";
 
 export function App() {
-  const [events, setEvents] = useState<EventSummary[] | null>(null);
-  const [searched, setSearched] = useState("");
-  const [search, setSearch] = useState("");
-  const [seatsLeft, setSeatsLeft] = useState<Record<number, number>>({});
-  const [user, setUser] = useState<User | null>(null);
+  const route = useRoute();
+  const [user, setUser] = useState<User | null | undefined>(); // undefined until we know
   const [account, setAccount] = useState<"login" | "signup" | null>(null);
   const [run, setRun] = useState<Run | null>(null);
+  const [rush, setRush] = useState<Rush | null>(null);
   const [error, setError] = useState("");
+  const site = useRef<HTMLDivElement>(null);
 
-  // Sends a request, and hands the side panel what happened.
-  const send = useCallback(async <T,>(request: () => Promise<Reply<T>>): Promise<T | undefined> => {
-    setError("");
-    try {
-      const reply = await request();
-      setRun(reply.run);
-      if (reply.error) setError(reply.error);
-      return reply.data;
-    } catch {
-      setError("The site is not responding. Try again.");
-    }
+  const show = useCallback((next: Run) => {
+    setRun(next);
+    setRush(null);
   }, []);
 
-  const loadEvents = useCallback(
-    async (text: string) => {
-      const query = text.trim();
-      const found = await send(() => call<EventSummary[]>("GET", query ? `/events?q=${encodeURIComponent(query)}` : "/events"));
-      if (found) {
-        setEvents(found);
-        setSearched(query);
+  const send: Send = useCallback(
+    async (request, quiet = false) => {
+      if (!quiet) setError("");
+      try {
+        const reply = await request();
+        if (!quiet) {
+          show(reply.run);
+          if (reply.run.status === 401) {
+            setUser(null);
+            setAccount("login");
+          } else if (reply.error) setError(reply.error);
+        }
+        return reply.data;
+      } catch {
+        setError("The site is not responding. Try again.");
       }
     },
-    [send],
+    [show],
   );
 
   useEffect(() => {
-    void loadEvents("");
-    currentUser().then(setUser, () => {});
-  }, [loadEvents]);
+    currentUser().then(setUser, () => setUser(null));
+  }, []);
 
-  function onSearch(event: FormEvent) {
-    event.preventDefault();
-    void loadEvents(search);
-  }
-
-  async function showSeats(id: number) {
-    const event = await send(() => call<EventDetails>("GET", `/events/${id}`));
-    if (event) setSeatsLeft((all) => ({ ...all, [id]: event.seats.filter((seat) => !seat.taken).length }));
-  }
+  const page = JSON.stringify(route);
+  useEffect(() => {
+    site.current?.scrollTo(0, 0);
+    setError("");
+  }, [page]);
 
   async function logOut() {
     if (await send(() => call("POST", "/logout"))) setUser(null);
   }
 
+  async function startRush() {
+    setError("");
+    try {
+      const reply = await call<Rush>("POST", "/rush");
+      if (reply.data) setRush(reply.data);
+      else setError(reply.error!);
+    } catch {
+      setError("The site is not responding. Try again.");
+    }
+  }
+
+  const login = () => setAccount("login");
   return (
     <div className="split">
-      <div className="site">
+      <div className="site" ref={site}>
         <header>
-          <a href="/" className="logo">Front Row</a>
+          <a href="#/" className="logo">Front Row</a>
           <nav>
-            {user ? (
+            <button type="button" onClick={startRush}>Simulate a rush</button>
+            {user && (
               <>
+                <a className="button" href="#/tickets">My tickets</a>
                 <span className="who">{user.username}</span>
                 <button type="button" onClick={logOut}>Log out</button>
               </>
-            ) : (
+            )}
+            {user === null && (
               <>
-                <button type="button" onClick={() => setAccount("login")}>Log in</button>
+                <button type="button" onClick={login}>Log in</button>
                 <button type="button" className="primary" onClick={() => setAccount("signup")}>Sign up</button>
               </>
             )}
           </nav>
         </header>
-
         <main>
-          <form className="search" role="search" onSubmit={onSearch}>
-            <input id="search" type="search" aria-label="Search events or venues" placeholder="Search events or venues" value={search} maxLength={50} onChange={(e) => setSearch(e.target.value)} />
-            <button className="primary">Search</button>
-          </form>
           {error && <p className="error" role="alert">{error}</p>}
-          {searched && events && (
-            <h1 className="results">{events.length ? `Results for “${searched}”` : `Nothing found for “${searched}”`}</h1>
-          )}
-          <ul className={searched ? "events" : "events featured"}>
-            {events?.map((event) => (
-              <li key={event.id}>
-                <Poster title={event.title} />
-                <div className="info">
-                  <h2>{event.title}</h2>
-                  <p>{day.format(new Date(event.startsAt))}<br />{event.venue}</p>
-                  <button type="button" onClick={() => showSeats(event.id)}>
-                    {event.id in seatsLeft ? `${seatsLeft[event.id]} seats left` : `Tickets $${event.price}`}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {route.page === "home" && <Home send={send} />}
+          {route.page === "event" && <EventPage key={route.id} id={route.id} send={send} />}
+          {route.page === "tickets" && user !== undefined && <TicketsPage user={user} send={send} onLogin={login} />}
+          {route.page === "ticket" && user !== undefined && <TicketPage key={route.id} id={route.id} user={user} send={send} onLogin={login} />}
         </main>
         {account && (
           <AccountDialog
             mode={account}
             onMode={setAccount}
-            onRun={setRun}
+            onRun={show}
             onDone={(who) => { setUser(who); setAccount(null); }}
             onClose={() => setAccount(null)}
           />
         )}
       </div>
-      <Panel run={run} loggedIn={user !== null} />
+      {rush ? (
+        <aside className="panel" aria-label="Simulated rush"><RushView rush={rush} onAgain={startRush} /></aside>
+      ) : (
+        <Panel run={run} loggedIn={Boolean(user)} />
+      )}
     </div>
   );
 }
