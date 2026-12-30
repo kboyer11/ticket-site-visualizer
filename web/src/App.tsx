@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountDialog } from "./AccountDialog";
-import { call, currentUser, type Rush, type Run, type User } from "./api";
+import { call, currentUser, type Rush, type Run, stoppedServer, type User } from "./api";
 import { EventPage } from "./EventPage";
 import { Home } from "./Home";
 import { Panel } from "./Panel";
@@ -15,6 +15,7 @@ export function App() {
   const [account, setAccount] = useState<"login" | "signup" | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [rush, setRush] = useState<Rush | null>(null);
+  const [stopped, setStopped] = useState<string | null>(null);
   const [error, setError] = useState("");
   const site = useRef<HTMLDivElement>(null);
 
@@ -45,6 +46,7 @@ export function App() {
 
   useEffect(() => {
     currentUser().then(setUser, () => setUser(null));
+    stoppedServer().then(setStopped, () => {});
   }, []);
 
   const page = JSON.stringify(route);
@@ -109,9 +111,9 @@ export function App() {
         )}
       </div>
       {rush ? (
-        <aside className="panel" aria-label="Simulated rush"><RushView rush={rush} onAgain={startRush} /></aside>
+        <aside className="panel" aria-label="Simulated rush"><RushView rush={rush} stopped={stopped} onStopped={setStopped} /></aside>
       ) : (
-        <Panel run={run} loggedIn={Boolean(user)} />
+        <Panel run={run} loggedIn={Boolean(user)} stopped={stopped} onStopped={setStopped} />
       )}
     </div>
   );
