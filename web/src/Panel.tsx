@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { Run } from "./api";
 import { Machines } from "./Machines";
-import { type Place, scenesFor } from "./scenes";
+import { factsFor, type Place, scenesFor } from "./scenes";
 import { useReplay } from "./useReplay";
 
 type Point = [x: number, y: number];
@@ -38,6 +38,7 @@ export function Panel({ run, loggedIn }: { run: Run | null; loggedIn: boolean })
           <div className="story" aria-live="polite">
             <h2 className={landed && !scene.ok && scene.kind !== "cache.read" ? "refused" : ""}>{scene.title}</h2>
             <p>{scene.text}</p>
+            <ul className="facts">{factsFor(scene, server).map((fact) => <li key={fact}>{fact}</li>)}</ul>
             {scene.code && <pre>{scene.code}</pre>}
           </div>
           <div className="controls">

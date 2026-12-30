@@ -22,10 +22,10 @@ export function useReplay(runId: string | undefined, count: number) {
 
   const last = index >= count - 1;
   useEffect(() => {
-    if (!playing || !landed || last) return;
+    if (!playing || !landed || last || count === 0) return;
     const timer = setTimeout(() => go(index + 1), index === 0 ? READ_MS / 2 : READ_MS);
     return () => clearTimeout(timer);
-  }, [playing, landed, last, index, go]);
+  }, [playing, landed, last, index, count, go]);
 
   const next = useCallback(() => {
     setPlaying(false);
