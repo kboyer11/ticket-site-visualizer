@@ -2,7 +2,8 @@ import { Router } from "express";
 import { isDuplicate, query } from "./db.js";
 import { checkPassword, hashPassword, readHash } from "./passwords.js";
 import { redis } from "./redis.js";
-import { findUser, logIn, logOut, type User } from "./sessions.js";
+import { findLogin, isKind, type Kind, logIn, logOut, requireUser, switchLogin, tryOldCookie, userOf } from "./logins.js";
+import type { User } from "./sessions.js";
 import { record, shorten, timed } from "./trace.js";
 
 export const accounts = Router();
@@ -42,8 +43,9 @@ accounts.post("/signup", async (req, res) => {
     res.status(409).json({ error: "That username is taken" });
     return;
   }
-  await logIn(res, user);
-  res.status(201).json(user);
+  const kind = wantedKind(req.body);
+  await logIn(res, user, kind);
+  res.status(201).json({ ...user, kind });
 });
 
 accounts.post("/login", async (req, res) => {
@@ -90,8 +92,9 @@ accounts.post("/login", async (req, res) => {
 
   await redis.del(failsKey);
   const user = { id: found.id, username: found.username };
-  await logIn(res, user);
-  res.json(user);
+  const kind = wantedKind(req.body);
+  await logIn(res, user, kind);
+  res.json({ ...user, kind });
 });
 
 accounts.post("/logout", async (req, res) => {
@@ -100,8 +103,28 @@ accounts.post("/logout", async (req, res) => {
 });
 
 accounts.get("/me", async (req, res) => {
-  res.json({ user: await findUser(req) });
+  const login = await findLogin(req);
+  res.json({ user: login && { ...login.user, kind: login.kind } });
 });
+
+// Swaps a login between a session and a JWT, without asking for the password again.
+accounts.post("/login/kind", requireUser, async (req, res) => {
+  const kind = wantedKind(req.body);
+  await switchLogin(req, res, kind);
+  res.json({ ...userOf(res), kind });
+});
+
+// Plays the part of someone who copied your cookie before you logged out.
+accounts.post("/old-cookie", async (req, res) => {
+  const user = await tryOldCookie(req);
+  if (!user) {
+    res.status(401).json({ error: "The old cookie no longer works" });
+    return;
+  }
+  res.json({ username: user.username });
+});
+
+const wantedKind = (body: { kind?: unknown } | undefined): Kind => (isKind(body?.kind) ? body.kind : "session");
 
 function readForm(body: { username?: unknown; password?: unknown } | undefined) {
   const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";

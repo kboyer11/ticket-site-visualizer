@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { isDuplicate, query } from "./db.js";
 import { redis } from "./redis.js";
-import { requireUser, userOf } from "./sessions.js";
+import { requireUser, userOf } from "./logins.js";
 import { record, timed } from "./trace.js";
 
 export const events = Router();
