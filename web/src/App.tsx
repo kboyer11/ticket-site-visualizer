@@ -3,10 +3,12 @@ import { AccountDialog } from "./AccountDialog";
 import { call, currentUser, type LoginKind, type Rush, type Run, type ShownRun, stoppedServer, type User } from "./api";
 import { EventPage } from "./EventPage";
 import { Home } from "./Home";
+import { HoverTip } from "./HoverTip";
 import { Panel } from "./Panel";
 import { RushView } from "./RushView";
 import type { Send } from "./send";
 import { TicketPage, TicketsPage } from "./TicketPages";
+import { tips } from "./tips";
 import { TitleBar } from "./TitleBar";
 import { useRoute } from "./useRoute";
 
@@ -122,25 +124,26 @@ export function App() {
   const login = () => setAccount("login");
   return (
     <div className="page">
+    <HoverTip />
     <TitleBar runId={run?.id} kind={held ?? wanted} busy={busy} onKind={chooseKind} />
     <div className="split">
       <div className="left">
       <div className="site" ref={site}>
         <header>
-          <a href="#/" className="logo">Front Row</a>
+          <a href="#/" className="logo" data-tip={tips.home}>Front Row</a>
           <nav>
-            <button type="button" onClick={startRush}>Simulate a rush</button>
+            <button type="button" data-tip={tips.rush} onClick={startRush}>Simulate a rush</button>
             {user && (
               <>
-                <a className="button" href="#/tickets">My tickets</a>
+                <a className="button" href="#/tickets" data-tip={tips.myTickets(user.kind)}>My tickets</a>
                 <span className="who">{user.username}</span>
-                <button type="button" onClick={logOut}>Log out</button>
+                <button type="button" data-tip={tips.logOut(user.kind)} onClick={logOut}>Log out</button>
               </>
             )}
             {user === null && (
               <>
-                <button type="button" onClick={login}>Log in</button>
-                <button type="button" className="primary" onClick={() => setAccount("signup")}>Sign up</button>
+                <button type="button" data-tip={tips.openForm} onClick={login}>Log in</button>
+                <button type="button" className="primary" data-tip={tips.openForm} onClick={() => setAccount("signup")}>Sign up</button>
               </>
             )}
           </nav>
@@ -150,11 +153,11 @@ export function App() {
           {oldCookie !== null && !user && (
             <div className="notice" role="status">
               <p>{oldCookie || "You are logged out. What if someone had copied your cookie?"}</p>
-              <button type="button" onClick={tryOldCookie}>Try the old cookie</button>
+              <button type="button" data-tip={tips.oldCookie} onClick={tryOldCookie}>Try the old cookie</button>
             </div>
           )}
           {route.page === "home" && <Home send={send} />}
-          {route.page === "event" && <EventPage key={route.id} id={route.id} send={send} />}
+          {route.page === "event" && <EventPage key={route.id} id={route.id} kind={user?.kind} send={send} />}
           {route.page === "tickets" && user !== undefined && <TicketsPage user={user} send={send} onLogin={login} />}
           {route.page === "ticket" && user !== undefined && <TicketPage key={route.id} id={route.id} user={user} send={send} onLogin={login} />}
         </main>

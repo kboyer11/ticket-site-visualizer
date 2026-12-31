@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useState } from "react";
 import { call, type EventSummary } from "./api";
 import { Poster } from "./Poster";
+import { tips } from "./tips";
 import { dayOf, type Send, useLoad } from "./send";
 
 export function Home({ send }: { send: Send }) {
@@ -30,7 +31,7 @@ export function Home({ send }: { send: Send }) {
     <>
       <form className="search" role="search" onSubmit={onSearch}>
         <input id="search" type="search" aria-label="Search events or venues" placeholder="Search events or venues" value={search} maxLength={50} onChange={(e) => setSearch(e.target.value)} />
-        <button className="primary">Search</button>
+        <button className="primary" data-tip={tips.search}>Search</button>
       </form>
       {searched && events && (
         <h1 className="results">{events.length ? `Results for “${searched}”` : `Nothing found for “${searched}”`}</h1>
@@ -42,7 +43,7 @@ export function Home({ send }: { send: Send }) {
             <div className="info">
               <h2>{event.title}</h2>
               <p>{dayOf(event.startsAt)}<br />{event.venue}</p>
-              <a className="button" href={`#/events/${event.id}`} aria-label={`Tickets for ${event.title}, $${event.price}`}>Tickets ${event.price}</a>
+              <a className="button" data-tip={tips.event} href={`#/events/${event.id}`} aria-label={`Tickets for ${event.title}, $${event.price}`}>Tickets ${event.price}</a>
             </div>
           </li>
         ))}

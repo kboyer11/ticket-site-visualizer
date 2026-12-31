@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
-import { call, type EventDetails } from "./api";
+import { call, type EventDetails, type LoginKind } from "./api";
 import { Poster } from "./Poster";
+import { tips } from "./tips";
 import { dayOf, type Send, timeOf, useLoad } from "./send";
 
-export function EventPage({ id, send }: { id: number; send: Send }) {
+export function EventPage({ id, kind, send }: { id: number; kind?: LoginKind; send: Send }) {
   const [event, setEvent] = useState<EventDetails | null>(null);
   const [seat, setSeat] = useState<string | null>(null);
   const [bought, setBought] = useState<string | null>(null);
@@ -44,6 +45,7 @@ export function EventPage({ id, send }: { id: number; send: Send }) {
             key={label}
             type="button"
             disabled={taken}
+            data-tip={taken ? undefined : tips.seat}
             aria-pressed={seat === label}
             aria-label={`Seat ${label}${taken ? ", taken" : ""}`}
             className={label === bought ? "mine" : ""}
@@ -55,9 +57,9 @@ export function EventPage({ id, send }: { id: number; send: Send }) {
       </div>
       <div className="checkout">
         {bought ? (
-          <p role="status">Seat {bought} is yours. <a href="#/tickets">See my tickets</a></p>
+          <p role="status">Seat {bought} is yours. <a href="#/tickets" data-tip={kind && tips.myTickets(kind)}>See my tickets</a></p>
         ) : (
-          <button type="button" className="primary" disabled={!seat || busy} onClick={buy}>
+          <button type="button" className="primary" disabled={!seat || busy} data-tip={seat ? tips.buy(kind) : undefined} onClick={buy}>
             {seat ? `Buy seat ${seat} for $${event.price}` : "Choose a seat"}
           </button>
         )}

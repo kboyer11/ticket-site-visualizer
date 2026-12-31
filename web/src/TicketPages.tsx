@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { call, type Ticket, type User } from "./api";
 import { Poster } from "./Poster";
+import { tips } from "./tips";
 import { dayOf, type Send, timeOf, useLoad } from "./send";
 
 // Belongs to maya, the sample customer added by db/init.sql.
@@ -12,7 +13,7 @@ function LoginFirst({ onLogin }: { onLogin: () => void }) {
   return (
     <div className="empty">
       <h1>Log in to see your tickets</h1>
-      <button type="button" className="primary" onClick={onLogin}>Log in</button>
+      <button type="button" className="primary" data-tip={tips.openForm} onClick={onLogin}>Log in</button>
     </div>
   );
 }
@@ -45,11 +46,11 @@ export function TicketsPage({ user, send, onLogin }: Props) {
       <h1 className="results">{tickets.length ? "My tickets" : "No tickets yet"}</h1>
       <ul className="tickets">
         {tickets.map((ticket) => (
-          <li key={ticket.id}><a href={`#/tickets/${ticket.id}`} aria-label={`${ticket.title}, seat ${ticket.seat}`}><Stub ticket={ticket} /></a></li>
+          <li key={ticket.id}><a href={`#/tickets/${ticket.id}`} data-tip={tips.ticket} aria-label={`${ticket.title}, seat ${ticket.seat}`}><Stub ticket={ticket} /></a></li>
         ))}
       </ul>
-      {!tickets.length && <a className="button primary" href="#/">Find an event</a>}
-      <a className="button snoop" href={`#/tickets/${SOMEONE_ELSES_TICKET}`}>Try to open someone else's ticket</a>
+      {!tickets.length && <a className="button primary" href="#/" data-tip={tips.home}>Find an event</a>}
+      <a className="button snoop" data-tip={tips.otherTicket} href={`#/tickets/${SOMEONE_ELSES_TICKET}`}>Try to open someone else's ticket</a>
     </>
   );
 }
@@ -71,7 +72,7 @@ export function TicketPage({ id, user, send, onLogin }: Props & { id: number }) 
   return (
     <>
       {ticket && <div className="tickets single"><Stub ticket={ticket} /></div>}
-      {(ticket || refused) && <a className="button" href="#/tickets">My tickets</a>}
+      {(ticket || refused) && <a className="button" href="#/tickets" data-tip={tips.myTickets(user.kind)}>My tickets</a>}
     </>
   );
 }
