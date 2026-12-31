@@ -22,6 +22,8 @@ Open http://localhost:5180
 - **Stop a copy of the API:** the other two take over its work.
 - **Switch to JWT:** the Redis lookup disappears. Log out, then try the old cookie.
 
+Hover over anything to see what a click would do. **Explain more** adds how each step works, and why.
+
 Step through any click with the ← → keys.
 
 ## What's inside
