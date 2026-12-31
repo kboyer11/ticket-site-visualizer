@@ -19,8 +19,31 @@ button.primary, .button.primary { background: var(--accent); border-color: var(-
 button.primary:hover, .button.primary:hover { background: #b92a20; }
 :focus-visible { outline: 3px solid #2f7fd6; outline-offset: 2px; }
 
-.split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); height: 100%; }
-.site { position: relative; overflow-y: auto; container-type: inline-size; }
+.page { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; background: #0f3b3a; }
+.split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.left { position: relative; overflow: hidden; border-radius: 0 16px 0 0; background: #fff; }
+
+/* The title sits on the same ground as the diagram, with the site as a window inside it. */
+.titlebar { display: flex; align-items: center; gap: 20px; padding: 10px 24px 10px 28px; color: #f2fbf6; color-scheme: dark; }
+.titlebar h1 { flex: none; font: 800 46px/1 var(--display); }
+.blueprint { flex: 1 1 0; height: 56px; }
+.blueprint :is(path, rect, circle) { fill: none; stroke: #a9d0c7; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.blueprint .route { stroke: #3f7f79; }
+.blueprint .pulse { fill: #ff8a66; stroke: none; offset-path: path("M0 28H200V10H288V28H336"); animation: along 1.6s ease-in-out both; }
+@keyframes along { from { offset-distance: 0%; } 92% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .blueprint .pulse { display: none; } }
+.titlebar fieldset { flex: none; display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
+.titlebar legend { float: left; padding: 0 12px 0 0; }
+.titlebar label { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid #3f7f79; font-weight: 600; cursor: pointer; }
+.titlebar label:first-of-type { border-radius: 8px 0 0 8px; }
+.titlebar label:last-of-type { border-radius: 0 8px 8px 0; margin-left: -1.5px; }
+.titlebar label:has(:checked) { background: #ff8a66; border-color: #ff8a66; color: #2d0f08; }
+.titlebar label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.titlebar input { position: absolute; opacity: 0; width: 1px; min-height: 0; height: 1px; }
+
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 18px; padding: 12px 16px; border-radius: 10px; background: #f4f0f5; font-weight: 600; }
+.notice button { background: #fff; }
+.site { height: 100%; overflow-y: auto; container-type: inline-size; }
 .site header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 28px; }
 .logo { font: 800 38px/1 var(--display); color: var(--accent); text-decoration: none; }
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -89,7 +112,7 @@ input:focus-visible { border-color: #2f7fd6; outline-offset: 0; }
 .single .stub > div { padding-left: 20px; }
 .single h2 { font-size: 44px; }
 
-.shade { position: fixed; inset: 0 45.45% 0 0; display: grid; place-items: center; padding: 16px; background: #1b172099; z-index: 2; }
+.shade { position: absolute; inset: 0; overflow-y: auto; display: grid; place-items: center; padding: 16px; background: #1b172099; z-index: 2; }
 dialog { position: relative; margin: 0; width: min(380px, 100%); padding: 28px; border: 0; border-radius: 14px; color: inherit; background: #fff; }
 dialog h2 { font: 800 38px/1 var(--display); margin-bottom: 18px; }
 dialog form { display: grid; gap: 6px; }
@@ -101,38 +124,9 @@ dialog .error { margin: 8px 0 0; }
 
 @media (max-width: 860px) {
   .split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  .event { max-width: 640px; margin: 0 auto; }
-.event .art { aspect-ratio: 5 / 2; }
-.event h1 { font: 800 clamp(44px, 10cqw, 64px)/0.95 var(--display); margin-top: 18px; }
-.when { margin-top: 8px; color: var(--quiet); }
-.stage { margin: 26px 8% 18px; padding: 8px; border-radius: 6px 6px 40px 40px; background: var(--ink); color: #fff; text-align: center; font-weight: 600; }
-.seats { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
-.seats button { padding: 0; border-color: #a49bab; }
-.seats button:nth-child(8n + 5) { margin-left: 12%; }
-.seats button:nth-child(8n + 4) { margin-right: 12%; }
-.seats button:disabled { opacity: 1; border-color: transparent; background: #ece8ee; color: #8b8292; }
-.seats button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
-.seats button.mine { background: #1d7a4d; color: #fff; }
-.checkout { position: sticky; bottom: 0; display: grid; align-items: center; min-height: 84px; background: #fff; }
-.checkout p { font-weight: 600; text-align: center; }
-.checkout a { color: var(--accent); }
-
-.empty { padding-top: 60px; text-align: center; }
-.empty h1 { font: 800 44px/1 var(--display); margin-bottom: 20px; }
-.tickets { display: grid; gap: 14px; margin-bottom: 24px; max-width: 640px; }
-.tickets a { display: block; color: inherit; text-decoration: none; border-radius: 10px; }
-.stub { display: grid; grid-template-columns: 130px minmax(0, 1fr) 96px; align-items: center; gap: 18px; min-height: 120px; border-radius: 10px; overflow: hidden; background: #f4f0f5; }
-.tickets a:hover .stub { background: #eae4ec; }
-.stub .art { height: 100%; aspect-ratio: auto; border-radius: 0; }
-.stub h2 { font: 800 28px/1 var(--display); }
-.stub p { color: var(--quiet); font-size: 15px; line-height: 1.4; }
-.stub .seat { align-self: stretch; display: grid; align-content: center; text-align: center; border-left: 3px dashed #fff; }
-.seat strong { font: 800 44px/1 var(--display); color: var(--accent); }
-.single .stub { grid-template-columns: minmax(0, 1fr) 110px; padding-bottom: 20px; }
-.single .art { grid-column: 1 / -1; aspect-ratio: 2 / 1; }
-.single .stub > div { padding-left: 20px; }
-.single h2 { font-size: 44px; }
-
-.shade { inset: 0 0 50% 0; overflow-y: auto; }
+  .left { border-radius: 0; }
+  .titlebar { flex-wrap: wrap; gap: 4px 16px; padding: 8px 16px; }
+  .titlebar h1 { font-size: 32px; }
+  .blueprint { display: none; }
   .site header, main { padding-inline: 16px; }
 }

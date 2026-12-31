@@ -1,4 +1,5 @@
-import { LB, SERVER, SERVERS, serverBoxes, slotCenter, STORE_Y } from "./layout";
+import type { LoginKind } from "./api";
+import { copyTitle, GROUP, LB, SERVER, SERVERS, serverBoxes, slotCenter, STORE_Y } from "./layout";
 import { LoadBalancer } from "./LoadBalancer";
 import { type Scene, STAGES } from "./scenes";
 
@@ -9,11 +10,13 @@ type Props = {
   server: string;
   before: string; // the server that took the previous click
   stopped: string | null;
-  loggedIn: boolean;
+  held: LoginKind | null; // what the browser holds now
+  heldBefore: LoginKind | null;
+  onStep: (index: number) => void;
 };
 
 // Draws the machines, and shows the current one doing its part once the packet lands.
-export function Machines({ scenes, index, landed, server, before, stopped, loggedIn }: Props) {
+export function Machines({ scenes, index, landed, server, before, stopped, held, heldBefore, onStep }: Props) {
   const reached = landed ? index : index - 1;
   const past = scenes.slice(0, reached + 1);
   const now = landed ? scenes[index] : undefined;
@@ -27,10 +30,18 @@ export function Machines({ scenes, index, landed, server, before, stopped, logge
   // The cookie appears or goes when the reply gets home, not before.
   const finished = scenes.length > 0 && reached === scenes.length - 1;
   const changesCookie = scenes.some((s) => s.kind === "cookie.set" || s.kind === "cookie.cleared");
-  const hasCookie = changesCookie && !finished ? !loggedIn : loggedIn;
+  const shown = changesCookie && !finished ? heldBefore : held;
+
+  // Clicking a machine goes to the next thing it does.
+  const visit = (place: Scene["place"]) => () => {
+    const later = scenes.findIndex((scene, i) => i > index && scene.place === place);
+    const step = later >= 0 ? later : scenes.findIndex((scene) => scene.place === place);
+    if (step >= 0) onStep(step);
+  };
 
   return (
     <>
+      <rect {...GROUP} rx="14" className="group" />
       <g className="wires">
         <path d={`M300 66V${LB.y}`} />
         {boxes.map((box, i) => (
@@ -41,15 +52,18 @@ export function Machines({ scenes, index, landed, server, before, stopped, logge
         ))}
       </g>
 
-      <g className={on(at("browser"))} transform="translate(170 6)">
+      <text x="24" y="244" className="group-name">The site's API: one program, three identical copies</text>
+
+      <g className={on(at("browser"))} onClick={visit("browser")} transform="translate(170 6)">
         <rect width="260" height="60" rx="10" />
         <path className="line" d="M0 18H260" />
         <circle cx="13" cy="9" r="3" /><circle cx="24" cy="9" r="3" /><circle cx="35" cy="9" r="3" />
         <text x="16" y="45" className="name">Your browser</text>
-        {hasCookie && <g transform="translate(6 -12)"><Cookie /></g>}
+        {shown && <g transform="translate(6 -12)">{shown === "jwt" ? <Token /> : <Cookie />}</g>}
       </g>
 
       <LoadBalancer
+        onClick={visit("lb")}
         active={Boolean(at("lb"))}
         note="round robin"
         counts={forward?.step?.handled ?? {}}
@@ -63,24 +77,24 @@ export function Machines({ scenes, index, landed, server, before, stopped, logge
         const open = name === chosen;
         const off = name === stopped && !open;
         return (
-          <g key={name} className={`${on(open && at("server"))} server${off ? " off" : ""}${chosen && !open ? " idle" : ""}`} style={{ transform: `translate(${x}px, ${SERVER.y}px)` }}>
+          <g key={name} className={`${on(open && at("server"))} server${off ? " off" : ""}${chosen && !open ? " idle" : ""}`} style={{ transform: `translate(${x}px, ${SERVER.y}px)` }} onClick={open ? visit("server") : undefined}>
             <rect height={SERVER.height} rx="10" style={{ width }} />
-            <text x="14" y="28" className="name">{name}</text>
+            <text x="14" y="28" className="name">{copyTitle(name)}</text>
             <circle cx={width - 20} cy="23" r="5" className={off ? "light dead" : "light busy"} />
             {off && <text x={width / 2} y="86" className="middle">Stopped</text>}
-            {open && <Inside scenes={scenes} reached={reached} working={at("server")} />}
+            {open && <Inside scenes={scenes} reached={reached} working={at("server")} onStep={onStep} />}
           </g>
         );
       })}
 
-      <g className={on(at("redis"))} transform={`translate(20 ${STORE_Y})`}>
+      <g className={on(at("redis"))} onClick={visit("redis")} transform={`translate(20 ${STORE_Y})`}>
         <rect width="270" height="184" rx="10" />
         <text x="18" y="32" className="name">Redis 8</text>
         <text x="252" y="32" className="kind">in memory</text>
         <Drawers past={past} now={at("redis")} />
       </g>
 
-      <g className={on(at("db"))} transform={`translate(310 ${STORE_Y})`}>
+      <g className={on(at("db"))} onClick={visit("db")} transform={`translate(310 ${STORE_Y})`}>
         <path className="body" d="M0 18C0 8 60 0 135 0S270 8 270 18V166C270 176 210 184 135 184S0 176 0 166Z" />
         <path className="line" d="M0 18C0 28 60 36 135 36S270 28 270 18" />
         <text x="18" y="62" className="name">PostgreSQL 17</text>
@@ -92,7 +106,7 @@ export function Machines({ scenes, index, landed, server, before, stopped, logge
 }
 
 // Inside the server: every stage this request goes through, ticked off as it happens.
-function Inside({ scenes, reached, working }: { scenes: Scene[]; reached: number; working?: Scene }) {
+function Inside({ scenes, reached, working, onStep }: { scenes: Scene[]; reached: number; working?: Scene; onStep: Props["onStep"] }) {
   const stages = scenes.map((scene, i) => ({ scene, i })).filter(({ scene }) => STAGES[scene.kind]);
   return (
     <g className="inside">
@@ -101,13 +115,23 @@ function Inside({ scenes, reached, working }: { scenes: Scene[]; reached: number
         const failed = !scene.ok && !isReply && scene.kind !== "cache.read";
         const state = i > reached ? "" : failed ? " failed" : i === reached ? " current" : " done";
         return (
-          <g key={i} className={`stage${state}`} transform={`translate(22 ${46 + row * 16})`}>
+          <g key={i} className={`stage${state}`} transform={`translate(22 ${46 + row * 16})`} onClick={(event) => { event.stopPropagation(); onStep(i); }}>
+            <rect x="-10" y="-8" width="136" height="16" />
             <circle r="5" />
             <text x="14" y="5">{STAGES[scene.kind]}</text>
           </g>
         );
       })}
       {working && <g transform="translate(130 16)"><Work scene={working} /></g>}
+    </g>
+  );
+}
+
+// A JWT: header, payload, and signature.
+function Token() {
+  return (
+    <g className="cookie" transform="translate(212 52)">
+      {["header", "payload", "signature"].map((part, i) => <rect key={part} className={part} x="-24" y={-17 + i * 12} width="48" height="10" rx="3" />)}
     </g>
   );
 }
@@ -142,6 +166,20 @@ function Work({ scene }: { scene: Scene }) {
           <Verdict ok={scene.ok} x={136} y={67} />
         </g>
       );
+    case "token.signed":
+    case "token.checked":
+      return (
+        <g className={scene.ok ? "good" : "bad"}>
+          {["header", "payload", "signature"].map((part, i) => (
+            <g key={part} transform={`translate(22 ${34 + i * 26})`} className="part">
+              <rect className={part} width="92" height="21" rx="5" /><text x="10" y="15">{part}</text>
+            </g>
+          ))}
+          <Verdict ok={scene.ok} x={136} y={96} />
+        </g>
+      );
+    case "token.kept":
+      return <text x="80" y="72" className="middle">no list here</text>;
     case "cookie.set":
       return <g transform="translate(-137 20)"><Cookie /></g>;
     case "cookie.cleared":
