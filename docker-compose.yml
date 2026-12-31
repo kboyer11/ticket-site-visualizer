@@ -12,6 +12,7 @@ x-api-env: &api-env
   DATABASE_URL: postgres://app:app@db:5432/tickets
   REDIS_URL: redis://redis:6379
   LB_URL: http://lb:80
+  JWT_SECRET: local-development-only-change-me-anywhere-else
 
 services:
   web:
