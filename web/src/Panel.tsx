@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Run } from "./api";
+import type { LoginKind, ShownRun } from "./api";
 import { LB, SERVER, SERVERS, serverBoxes, STORE_Y } from "./layout";
 import { Machines } from "./Machines";
 import { factsFor, type Place, scenesFor } from "./scenes";
@@ -10,16 +10,16 @@ type Point = [x: number, y: number];
 const TRAVEL_MS = 420; // per line crossed
 
 type PanelProps = {
-  run: Run | null;
-  loggedIn: boolean;
+  run: ShownRun | null;
+  held: LoginKind | null;
   stopped: string | null;
   onStopped: (stopped: string | null) => void;
 };
 
-export function Panel({ run, loggedIn, stopped, onStopped }: PanelProps) {
+export function Panel({ run, held, stopped, onStopped }: PanelProps) {
   const scenes = useMemo(() => (run ? scenesFor(run) : []), [run]);
   const replay = useReplay(run?.id, scenes.length);
-  const { index, landed, playing, last } = replay;
+  const { index, landed, go } = replay;
   const scene = scenes[index];
   const server = run?.steps.find((step) => step.server)?.server ?? "api-1";
 
@@ -29,8 +29,8 @@ export function Panel({ run, loggedIn, stopped, onStopped }: PanelProps) {
 
   return (
     <aside className="panel" aria-label="What your click does">
-      <svg viewBox="0 0 600 628" className="machines" role="img" aria-label={scene?.title ?? "The machines behind the site"}>
-        <Machines scenes={scenes} index={index} landed={landed} server={server} before={turn.before} stopped={stopped} loggedIn={loggedIn} />
+      <svg viewBox="0 0 600 632" className="machines" role="img" aria-label={scene?.title ?? "The machines behind the site"}>
+        <Machines scenes={scenes} index={index} landed={landed} server={server} before={turn.before} stopped={stopped} held={held} heldBefore={run?.heldBefore ?? null} onStep={go} />
         {scene && index > 0 && (
           <Packet
             key={`${run?.id}-${index}`}
@@ -39,12 +39,22 @@ export function Panel({ run, loggedIn, stopped, onStopped }: PanelProps) {
             server={server}
             label={scene.packet}
             ok={scene.ok || scene.place !== "browser"}
-            playing={playing}
             landed={landed}
             onLand={replay.land}
           />
         )}
       </svg>
+      {!scene && (
+        <div className="story">
+          <h2>Click anything on the site</h2>
+          <dl className="about">
+            <dt>Load balancer</dt><dd>Hands each visitor to one copy of the API.</dd>
+            <dt>API</dt><dd>The site's own program. It checks logins, finds events, and sells tickets.</dd>
+            <dt>Redis</dt><dd>Fast memory for things needed often, like who is logged in.</dd>
+            <dt>PostgreSQL</dt><dd>Keeps users and tickets for good.</dd>
+          </dl>
+        </div>
+      )}
       {scene && (
         <>
           <div className="story" aria-live="polite">
@@ -54,14 +64,13 @@ export function Panel({ run, loggedIn, stopped, onStopped }: PanelProps) {
             {scene.code && <pre>{scene.code}</pre>}
           </div>
           <div className="controls">
-            <button type="button" onClick={replay.back} disabled={index === 0} aria-label="Previous step">←</button>
-            <button type="button" className="play" onClick={replay.toggle}>
-              {last && landed ? "Replay" : playing ? "Pause" : "Play"}
-            </button>
-            <button type="button" onClick={replay.next} disabled={last} aria-label="Next step">→</button>
-            <ol aria-label={`Step ${index + 1} of ${scenes.length}`}>
-              {scenes.map((_, i) => (
-                <li key={i} className={i <= index ? "done" : ""} />
+            <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous step">←</button>
+            <button type="button" className="next" onClick={() => go(index + 1)} disabled={index === scenes.length - 1} aria-label="Next step">→</button>
+            <ol aria-label="Steps">
+              {scenes.map((each, i) => (
+                <li key={i}>
+                  <button type="button" className={i <= index ? "done" : ""} aria-current={i === index ? "step" : undefined} aria-label={`Step ${i + 1}: ${each.title}`} onClick={() => go(i)} />
+                </li>
               ))}
             </ol>
           </div>
@@ -101,14 +110,12 @@ type PacketProps = {
   server: string;
   label: string;
   ok: boolean;
-  playing: boolean;
   landed: boolean;
   onLand: () => void;
 };
 
-function Packet({ from, to, server, label, ok, playing, landed, onLand }: PacketProps) {
+function Packet({ from, to, server, label, ok, landed, onLand }: PacketProps) {
   const ref = useRef<SVGGElement>(null);
-  const travel = useRef<Animation | null>(null);
 
   useLayoutEffect(() => {
     const points = route(from, to, server);
@@ -118,17 +125,8 @@ function Packet({ from, to, server, label, ok, playing, landed, onLand }: Packet
       { duration: still ? 1 : TRAVEL_MS * points.length, easing: "ease-in-out", fill: "forwards" },
     );
     animation.onfinish = onLand;
-    travel.current = animation;
     return () => animation.cancel();
   }, [from, to, server, onLand]);
-
-  // Pausing freezes a packet that is still moving. Stepping by hand still lets it travel.
-  const wasPlaying = useRef(playing);
-  useLayoutEffect(() => {
-    if (wasPlaying.current && !playing && !landed) travel.current?.pause();
-    else if (!landed) travel.current?.play();
-    wasPlaying.current = playing;
-  }, [playing, landed]);
 
   const width = Math.max(44, label.length * 8.4 + 24);
   return (
