@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LoginKind, ShownRun } from "./api";
+import { explain } from "./explanations";
+import { ExplainButton, Explained, useExplain } from "./Explain";
 import { LB, SERVER, SERVERS, serverBoxes, STORE_Y } from "./layout";
 import { Machines } from "./Machines";
 import { factsFor, type Place, scenesFor } from "./scenes";
@@ -20,6 +22,7 @@ export function Panel({ run, held, stopped, onStopped }: PanelProps) {
   const scenes = useMemo(() => (run ? scenesFor(run) : []), [run]);
   const replay = useReplay(run?.id, scenes.length);
   const { index, landed, go } = replay;
+  const { more, toggle } = useExplain();
   const scene = scenes[index];
   const server = run?.steps.find((step) => step.server)?.server ?? "api-1";
 
@@ -57,10 +60,12 @@ export function Panel({ run, held, stopped, onStopped }: PanelProps) {
       )}
       {scene && (
         <>
-          <div className="story" aria-live="polite">
+          <div className={`story${more ? " more" : ""}`} aria-live="polite">
+            <ExplainButton more={more} toggle={toggle} />
             <h2 className={landed && !scene.ok && scene.kind !== "cache.read" ? "refused" : ""}>{scene.title}</h2>
             <p>{scene.text}</p>
             <ul className="facts">{factsFor(scene, server).map((fact) => <li key={fact}>{fact}</li>)}</ul>
+            {more && <Explained {...explain(scene)} />}
             {scene.code && <pre>{scene.code}</pre>}
           </div>
           <div className="controls">

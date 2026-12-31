@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { RUSH } from "./explanations";
+import { ExplainButton, Explained, useExplain } from "./Explain";
 import { copyTitle, GROUP, LB, SERVER, serverBoxes, slotCenter, STORE_Y } from "./layout";
 import { LoadBalancer } from "./LoadBalancer";
 import { ServerSwitches } from "./ServerSwitches";
@@ -20,6 +22,7 @@ export function RushView({ rush, stopped, onStopped }: Props) {
   const [stats, setStats] = useState(EMPTY);
   const [rates, setRates] = useState<Record<string, number>>({});
   const [lost, setLost] = useState(false);
+  const { more, toggle } = useExplain();
   const dots = useRef<SVGGElement>(null);
 
   useEffect(() => {
@@ -108,13 +111,15 @@ export function RushView({ rush, stopped, onStopped }: Props) {
         </g>
         <g ref={dots} />
       </svg>
-      <div className="story" aria-live="polite">
+      <div className={`story${more ? " more" : ""}`} aria-live="polite">
+        <ExplainButton more={more} toggle={toggle} />
         <h2>{title}</h2>
         <p>
           {stats.done
             ? "Everyone who came too late was refused by one database rule: a seat can only be sold once."
             : "Nginx deals them out in turn, and stopping a copy of the API doesn't stop the sale. Each copy checks the buyer's session, then tries to save the ticket."}
         </p>
+        {more && <Explained {...RUSH} />}
         <pre>PRIMARY KEY (run, seat)</pre>
       </div>
       <dl className="numbers">
