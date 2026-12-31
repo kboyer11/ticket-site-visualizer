@@ -1,4 +1,5 @@
 import type { Run, Step } from "./api";
+import { copyName } from "./layout";
 
 export type Place = "browser" | "lb" | "server" | "redis" | "db";
 
@@ -22,6 +23,9 @@ export const STAGES: Record<string, string> = {
   "session.read": "Read session",
   "session.created": "Save session",
   "session.deleted": "Delete session",
+  "token.signed": "Sign token",
+  "token.checked": "Check signature",
+  "token.kept": "Nothing to delete",
   "cookie.set": "Set cookie",
   "cookie.cleared": "Clear cookie",
   "cache.read": "Check cache",
@@ -45,7 +49,7 @@ export function factsFor(scene: Scene, server: string): string[] {
   const machine: Record<Place, string[]> = {
     browser: ["HTTP"],
     lb: ["Nginx 1.29", "lb:80", "Round robin", `Forwards to ${server}:3000`],
-    server: ["Node.js 22 + Express 5", `${server}:3000`],
+    server: [`Site's API, ${copyName(server)}`, "Node.js 22 + Express 5", `${server}:3000`],
     redis: ["Redis 8", "redis:6379"],
     db: ["PostgreSQL 17", "db:5432"],
   };
@@ -91,12 +95,12 @@ function forwarded(step: Step, run: Run): Scene {
     kind: step.type,
     ok: true,
     packet: "request",
-    title: failed ? `${failed} doesn't answer, so ${step.server} gets it` : `The load balancer picks ${step.server}`,
+    title: failed ? `API ${copyName(failed)} doesn't answer, so ${copyName(step.server)} gets it` : `The load balancer picks API ${copyName(step.server)}`,
     text: failed
-      ? `Nginx skips ${failed} for the next 5 seconds. You never notice.`
+      ? `Nginx skips ${copyName(failed)} for the next 5 seconds. You never notice.`
       : step.stopped
-        ? `${step.stopped} stopped answering, so the other two share its work.`
-        : "The servers take turns, so no single one gets swamped.",
+        ? `API ${copyName(step.stopped)} stopped answering, so the other two share its work.`
+        : "Every copy runs the same program, so any of them can answer. They take turns.",
     code: `upstream servers\n${lines.join("\n")}`,
     step,
     failed,
@@ -201,7 +205,7 @@ function words(step: Step): Words {
       return {
         place: "server",
         packet: "cookie",
-        title: "The ID goes into a cookie",
+        title: "It goes to your browser in a cookie",
         text: "HttpOnly means code on the page can't read it, so it is hard to steal.",
       };
     case "session.none":
@@ -219,6 +223,29 @@ function words(step: Step): Words {
         text: ok
           ? "Your browser sent it along by itself. The server looks up who it belongs to."
           : "It expired or was logged out, so the cookie is worthless.",
+      };
+    case "token.signed":
+      return {
+        place: "server",
+        packet: "who you are",
+        title: "The server signs a token",
+        text: "Your name is written inside it. The server keeps no copy, so Redis isn't needed.",
+      };
+    case "token.checked":
+      return {
+        place: "server",
+        packet: "token",
+        title: ok ? `The signature is real, so you are ${step.username}` : "The token is not valid",
+        text: ok
+          ? "The server checks it by itself. No trip to Redis."
+          : "It has expired, or someone changed it.",
+      };
+    case "token.kept":
+      return {
+        place: "server",
+        packet: "forget me",
+        title: "There is nothing to delete",
+        text: "No server keeps a list of tokens. A stolen copy keeps working until it expires.",
       };
     case "ticket.saved":
       return {

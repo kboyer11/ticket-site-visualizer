@@ -1,4 +1,5 @@
-export type User = { id: number; username: string };
+export type LoginKind = "session" | "jwt";
+export type User = { id: number; username: string; kind: LoginKind };
 export type EventSummary = { id: number; title: string; venue: string; startsAt: string; price: number };
 export type EventDetails = EventSummary & { seats: { label: string; taken: boolean }[] };
 
@@ -41,6 +42,9 @@ export type Step = {
 
 // Everything the side panel needs to replay one click.
 export type Run = { id: string; request: string; status: number; ms: number; tried: string[]; steps: Step[] };
+
+// What the browser held before the click, so the panel can show it changing.
+export type ShownRun = Run & { heldBefore: LoginKind | null };
 
 export type Reply<T> = { data?: T; error?: string; run: Run };
 
