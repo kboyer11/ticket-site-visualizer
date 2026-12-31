@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SERVER, serverBoxes, slotCenter, LB, STORE_Y } from "./layout";
+import { copyTitle, GROUP, LB, SERVER, serverBoxes, slotCenter, STORE_Y } from "./layout";
 import { LoadBalancer } from "./LoadBalancer";
 import { ServerSwitches } from "./ServerSwitches";
 import { type Rush, type RushStats, rushStats } from "./api";
@@ -64,13 +64,15 @@ export function RushView({ rush, stopped, onStopped }: Props) {
 
   return (
     <div className="rush">
-      <svg viewBox="0 0 600 628" className="machines" role="img" aria-label={title}>
+      <svg viewBox="0 0 600 632" className="machines" role="img" aria-label={title}>
+        <rect {...GROUP} rx="14" className="group" />
         <g className="wires">
           <path d={`M300 62V${LB.y}`} />
           {BOXES.map((box, i) => (
             <path key={box.name} className={box.name === stopped ? "cut" : "live"} d={`M${slotCenter(i)} ${LB.y + LB.height}L${box.center} ${SERVER.y}M${box.center} ${SERVER.y + SERVER.height}L300 ${STORE_Y}`} />
           ))}
         </g>
+        <text x="24" y="244" className="group-name">The site's API: one program, three identical copies</text>
         {Array.from({ length: 24 }, (_, i) => (
           <g key={i} className="person" transform={`translate(${36 + (i % 12) * 48} ${8 + Math.floor(i / 12) * 32})`}>
             <circle r="6" /><path d="M-10 19C-10 5 10 5 10 19Z" />
@@ -82,7 +84,7 @@ export function RushView({ rush, stopped, onStopped }: Props) {
           return (
             <g key={name} className={`machine server${off ? " off" : ""}`} style={{ transform: `translate(${x}px, ${SERVER.y}px)` }}>
               <rect width={width} height={SERVER.height} rx="10" />
-              <text x="14" y="28" className="name">{name}</text>
+              <text x="14" y="28" className="name">{copyTitle(name)}</text>
               <circle cx={width - 20} cy="23" r="5" className={off ? "light dead" : "light busy"} />
               {off ? (
                 <text x={width / 2} y="86" className="middle">Stopped</text>
@@ -111,7 +113,7 @@ export function RushView({ rush, stopped, onStopped }: Props) {
         <p>
           {stats.done
             ? "Everyone who came too late was refused by one database rule: a seat can only be sold once."
-            : "Nginx deals them out in turn, and stopping a server doesn't stop the sale. Each server checks the buyer's session, then tries to save the ticket."}
+            : "Nginx deals them out in turn, and stopping a copy of the API doesn't stop the sale. Each copy checks the buyer's session, then tries to save the ticket."}
         </p>
         <pre>PRIMARY KEY (run, seat)</pre>
       </div>

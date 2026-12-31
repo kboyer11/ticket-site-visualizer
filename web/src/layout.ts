@@ -1,9 +1,14 @@
-// Where everything sits in the 600 x 628 drawing.
+// Where everything sits in the 600 x 632 drawing.
 export const SERVERS = ["api-1", "api-2", "api-3"];
 export const LB = { x: 20, y: 86, width: 560, height: 118 };
 export const SLOT = { y: 46, width: 172, height: 60 };
-export const SERVER = { y: 246, height: 150 };
-export const STORE_Y = 436;
+export const SERVER = { y: 258, height: 144 };
+export const STORE_Y = 442;
+export const GROUP = { x: 8, y: 220, width: 584, height: 192 };
+
+// The API is one program. Three identical copies of it run side by side.
+export const copyName = (server = "") => server.replace("api-", "copy ");
+export const copyTitle = (server: string) => server.replace("api-", "Copy ");
 
 const LEFT = 20;
 const GAP = 10;

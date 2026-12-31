@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { switchServer } from "./api";
-import { SERVERS } from "./layout";
+import { copyName, SERVERS } from "./layout";
 
 type Props = { stopped: string | null; onChange: (stopped: string | null) => void };
 
@@ -21,10 +21,10 @@ export function ServerSwitches({ stopped, onChange }: Props) {
   }
 
   return (
-    <div className="switches" role="group" aria-label="Servers">
+    <div className="switches" role="group" aria-label="API copies">
       {SERVERS.map((name) => (
         <button key={name} type="button" className={stopped === name ? "off" : ""} disabled={busy || (stopped !== null && stopped !== name)} onClick={() => flip(name)}>
-          {stopped === name ? "Start" : "Stop"} {name}
+          {stopped === name ? "Start" : "Stop"} API {copyName(name)}
         </button>
       ))}
       {failed && <p role="alert">That didn't work. Try again.</p>}
