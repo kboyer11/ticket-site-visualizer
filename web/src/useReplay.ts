@@ -1,61 +1,33 @@
 import { useCallback, useEffect, useState } from "react";
 
-const READ_MS = 2300;
-
-// Moves through the scenes. A scene "lands" when its packet arrives, and only then
-// does the reading time start.
+// Moves through the steps of one click, only when asked. A step "lands" when its packet arrives.
 export function useReplay(runId: string | undefined, count: number) {
-  const [index, setIndex] = useState(0);
-  const [landed, setLanded] = useState(true);
-  const [playing, setPlaying] = useState(true);
+  // A new click sends its request to the load balancer straight away, then waits.
+  const start = { runId, index: Math.min(1, Math.max(0, count - 1)), landed: count < 2 };
+  const [state, setState] = useState(start);
+  if (state.runId !== runId) setState(start);
+  const { index, landed } = state;
 
-  const go = useCallback((to: number) => {
-    setIndex(to);
-    setLanded(false);
-  }, []);
-
-  useEffect(() => {
-    setIndex(0);
-    setLanded(true);
-    setPlaying(true);
-  }, [runId]);
-
-  const last = index >= count - 1;
-  useEffect(() => {
-    if (!playing || !landed || last || count === 0) return;
-    const timer = setTimeout(() => go(index + 1), index === 0 ? READ_MS / 2 : READ_MS);
-    return () => clearTimeout(timer);
-  }, [playing, landed, last, index, count, go]);
-
-  const next = useCallback(() => {
-    setPlaying(false);
-    if (index < count - 1) go(index + 1);
-  }, [index, count, go]);
-  const back = useCallback(() => {
-    setPlaying(false);
-    if (index > 0) go(index - 1);
-  }, [index, go]);
-  const toggle = useCallback(() => {
-    if (last && landed) {
-      setIndex(0);
-      setLanded(true);
-      setPlaying(true);
-    } else setPlaying((was) => !was);
-  }, [last, landed]);
-  const land = useCallback(() => setLanded(true), []);
+  const go = useCallback(
+    (to: number) => {
+      if (to >= 0 && to < count && to !== index) setState({ runId, index: to, landed: to === 0 });
+    },
+    [runId, count, index],
+  );
+  const land = useCallback(() => setState((now) => ({ ...now, landed: true })), []);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
       if (target.closest("input, textarea, dialog") || event.ctrlKey || event.altKey || event.metaKey) return;
-      if (event.key === "ArrowRight") next();
-      else if (event.key === "ArrowLeft") back();
+      if (event.key === "ArrowRight") go(index + 1);
+      else if (event.key === "ArrowLeft") go(index - 1);
       else return;
       event.preventDefault();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [next, back]);
+  }, [go, index]);
 
-  return { index, landed, playing, last, next, back, toggle, land };
+  return { index, landed, go, land };
 }
