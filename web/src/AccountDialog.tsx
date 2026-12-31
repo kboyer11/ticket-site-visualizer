@@ -1,15 +1,16 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { call, type Run, type User } from "./api";
+import { call, type LoginKind, type Run, type User } from "./api";
 
 type Props = {
   mode: "login" | "signup";
+  kind: LoginKind;
   onMode: (mode: "login" | "signup") => void;
   onRun: (run: Run) => void;
   onDone: (user: User) => void;
   onClose: () => void;
 };
 
-export function AccountDialog({ mode, onMode, onRun, onDone, onClose }: Props) {
+export function AccountDialog({ mode, kind, onMode, onRun, onDone, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,7 @@ export function AccountDialog({ mode, onMode, onRun, onDone, onClose }: Props) {
       const reply = await call<User>("POST", signup ? "/signup" : "/login", {
         username: form.get("username"),
         password: form.get("password"),
+        kind,
       });
       onRun(reply.run);
       if (reply.data) onDone(reply.data);

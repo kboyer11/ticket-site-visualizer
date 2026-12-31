@@ -4,7 +4,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Router } from "express";
 import { isDuplicate, pool } from "./db.js";
 import { redis } from "./redis.js";
-import { cookieHeader, createSession, requireUser, userOf } from "./sessions.js";
+import { requireUser, sessionCookie, userOf } from "./logins.js";
+import { createSession } from "./sessions.js";
 import { serverName } from "./servers.js";
 
 export const rush = Router();
@@ -49,7 +50,7 @@ async function sendBuyer(run: string, n: number): Promise<void> {
   const start = performance.now();
   const res = await fetch(`${LB_URL}/rush/${run}/tickets`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: cookieHeader(session) },
+    headers: { "Content-Type": "application/json", Cookie: sessionCookie(session) },
     body: JSON.stringify({ seat }),
   }).catch(() => null);
   await res?.arrayBuffer().catch(() => {});
