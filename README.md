@@ -1,4 +1,4 @@
-# Ticket site visualizer
+# Software Architecture, Live
 
 A ticket site on the left. On the right, what each click really does on the servers.
 
@@ -19,7 +19,8 @@ Open http://localhost:5180
 - **Buy a seat:** the server reads who you are from your cookie.
 - **Open someone else's ticket:** refused.
 - **Simulate a rush:** 1,000 buyers, 40 seats, none sold twice.
-- **Stop a server:** the load balancer sends its work to the other two.
+- **Stop a copy of the API:** the other two take over its work.
+- **Switch to JWT:** the Redis lookup disappears. Log out, then try the old cookie.
 
 Step through any click with the ← → keys.
 
@@ -27,7 +28,7 @@ Step through any click with the ← → keys.
 
 - React site
 - Nginx load balancer
-- Three Express servers
+- The API: the site's own Express program. It checks logins, finds events, and sells tickets. Three identical copies share the work.
 - Redis for sessions and caching
 - PostgreSQL for users and tickets
 
