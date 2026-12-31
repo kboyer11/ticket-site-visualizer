@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { tips } from "./tips";
 import { call, type LoginKind, type Run, type User } from "./api";
 
 type Props = {
@@ -53,7 +54,7 @@ export function AccountDialog({ mode, kind, onMode, onRun, onDone, onClose }: Pr
           <label htmlFor="password">Password</label>
           <input id="password" name="password" type="password" autoComplete={signup ? "new-password" : "current-password"} required minLength={8} maxLength={128} />
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="primary" disabled={busy}>{signup ? "Sign up" : "Log in"}</button>
+          <button className="primary" disabled={busy} data-tip={signup ? tips.signUp : tips.logIn}>{signup ? "Sign up" : "Log in"}</button>
         </form>
         <button type="button" className="switch" onClick={() => { setError(""); onMode(signup ? "login" : "signup"); }}>
           {signup ? "I already have an account" : "Create an account"}

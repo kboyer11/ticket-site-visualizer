@@ -1,4 +1,5 @@
 import { copyTitle, LB, SERVERS, SLOT, slotX } from "./layout";
+import { tips } from "./tips";
 
 type Props = {
   onClick?: () => void;
@@ -15,7 +16,7 @@ type Props = {
 export function LoadBalancer({ onClick, active, note, counts, picked, chosen, failed, stopped }: Props) {
   const most = Math.max(1, ...SERVERS.map((name) => counts[name] ?? 0));
   return (
-    <g className={`machine${active ? " on" : ""}`} transform={`translate(${LB.x} ${LB.y})`} onClick={onClick}>
+    <g className={`machine${active ? " on" : ""}`} transform={`translate(${LB.x} ${LB.y})`} onClick={onClick} data-tip={tips.lb}>
       <rect width={LB.width} height={LB.height} rx="12" />
       <text x="16" y="28" className="name">Nginx load balancer</text>
       <text x={LB.width - 16} y="28" className="kind">{note}</text>

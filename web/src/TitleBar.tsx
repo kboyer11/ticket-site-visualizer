@@ -1,4 +1,5 @@
 import type { LoginKind } from "./api";
+import { tips } from "./tips";
 
 type Props = {
   runId?: string;
@@ -7,9 +8,9 @@ type Props = {
   onKind: (kind: LoginKind) => void;
 };
 
-const KINDS: { kind: LoginKind; label: string }[] = [
-  { kind: "session", label: "Session" },
-  { kind: "jwt", label: "JWT" },
+const KINDS: { kind: LoginKind; label: string; tip: string }[] = [
+  { kind: "session", label: "Session", tip: tips.useSession },
+  { kind: "jwt", label: "JWT", tip: tips.useJwt },
 ];
 
 // The title is part of the drawing: its underline runs on through the machines it is about.
@@ -28,7 +29,7 @@ export function TitleBar({ runId, kind, busy, onKind }: Props) {
       <fieldset disabled={busy}>
         <legend>Log in with</legend>
         {KINDS.map((option) => (
-          <label key={option.kind}>
+          <label key={option.kind} data-tip={option.tip}>
             <input type="radio" name="login-kind" checked={kind === option.kind} onChange={() => onKind(option.kind)} />
             {option.label}
           </label>

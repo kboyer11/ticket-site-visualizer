@@ -2,6 +2,7 @@ import type { LoginKind } from "./api";
 import { copyTitle, GROUP, LB, SERVER, SERVERS, serverBoxes, slotCenter, STORE_Y } from "./layout";
 import { LoadBalancer } from "./LoadBalancer";
 import { type Scene, STAGES } from "./scenes";
+import { tips } from "./tips";
 
 type Props = {
   scenes: Scene[];
@@ -54,7 +55,7 @@ export function Machines({ scenes, index, landed, server, before, stopped, held,
 
       <text x="24" y="244" className="group-name">The site's API: one program, three identical copies</text>
 
-      <g className={on(at("browser"))} onClick={visit("browser")} transform="translate(170 6)">
+      <g className={on(at("browser"))} onClick={visit("browser")} data-tip={tips.browser} transform="translate(170 6)">
         <rect width="260" height="60" rx="10" />
         <path className="line" d="M0 18H260" />
         <circle cx="13" cy="9" r="3" /><circle cx="24" cy="9" r="3" /><circle cx="35" cy="9" r="3" />
@@ -77,7 +78,7 @@ export function Machines({ scenes, index, landed, server, before, stopped, held,
         const open = name === chosen;
         const off = name === stopped && !open;
         return (
-          <g key={name} className={`${on(open && at("server"))} server${off ? " off" : ""}${chosen && !open ? " idle" : ""}`} style={{ transform: `translate(${x}px, ${SERVER.y}px)` }} onClick={open ? visit("server") : undefined}>
+          <g key={name} className={`${on(open && at("server"))} server${off ? " off" : ""}${chosen && !open ? " idle" : ""}`} style={{ transform: `translate(${x}px, ${SERVER.y}px)` }} onClick={open ? visit("server") : undefined} data-tip={tips.api}>
             <rect height={SERVER.height} rx="10" style={{ width }} />
             <text x="14" y="28" className="name">{copyTitle(name)}</text>
             <circle cx={width - 20} cy="23" r="5" className={off ? "light dead" : "light busy"} />
@@ -87,14 +88,14 @@ export function Machines({ scenes, index, landed, server, before, stopped, held,
         );
       })}
 
-      <g className={on(at("redis"))} onClick={visit("redis")} transform={`translate(20 ${STORE_Y})`}>
+      <g className={on(at("redis"))} onClick={visit("redis")} data-tip={tips.redis} transform={`translate(20 ${STORE_Y})`}>
         <rect width="270" height="184" rx="10" />
         <text x="18" y="32" className="name">Redis 8</text>
         <text x="252" y="32" className="kind">in memory</text>
         <Drawers past={past} now={at("redis")} />
       </g>
 
-      <g className={on(at("db"))} onClick={visit("db")} transform={`translate(310 ${STORE_Y})`}>
+      <g className={on(at("db"))} onClick={visit("db")} data-tip={tips.db} transform={`translate(310 ${STORE_Y})`}>
         <path className="body" d="M0 18C0 8 60 0 135 0S270 8 270 18V166C270 176 210 184 135 184S0 176 0 166Z" />
         <path className="line" d="M0 18C0 28 60 36 135 36S270 28 270 18" />
         <text x="18" y="62" className="name">PostgreSQL 17</text>
